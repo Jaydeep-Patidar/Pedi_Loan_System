@@ -60,3 +60,26 @@ python manage.py test
 - [PROJECT_AUDIT.md](PROJECT_AUDIT.md) — Security, financial, functional, and UI audit findings.
 - [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) — Step-by-step modernization plan.
 - [PRODUCTION_SETUP.md](PRODUCTION_SETUP.md) — PostgreSQL migration, Gunicorn/Nginx setup, Razorpay webhook configuration, and backup strategy.
+
+  ## 🎥 Project Demo Videos
+
+Explore the Pedi Loan Management System through these video demonstrations.
+
+### 1. Admin Dashboard Demo
+[▶ Watch Admin Dashboard Demo](https://drive.google.com/file/d/1gNK2VTfm2FpYmaVFhqwRUkOULKDbZLm2/view)
+
+Features demonstrated:
+- Admin dashboard and KPI cards
+- Member and Pedi management
+- Loan management and approvals
+- Treasury and financial tracking
+- Withdrawals and settlements
+
+### 2. Member Dashboard Demo
+[▶ Watch Member Dashboard Demo](https://drive.google.com/file/d/1rzj4dSj8mMlU5mzDJXc7YQ7syjc9VhxR/view)
+
+Features demonstrated:
+- Member dashboard
+- Contribution and installment details
+- Loan information
+- Payment and account management
