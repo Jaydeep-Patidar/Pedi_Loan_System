@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Sum
 from django.utils import timezone
 
 from core.models import Member, MemberPedi, Payment, Loan
@@ -11,28 +11,6 @@ from .eligibility import (
     has_pending_exit_request,
 )
 from .models import Withdrawal, WithdrawalRequest
-
-
-def _paid_contributions_queryset(member, since_dt=None):
-    """Paid pedi contributions (base only), optionally after last completed withdrawal."""
-    qs = Payment.objects.filter(
-        member=member,
-        status='Paid',
-        is_cancelled=False,
-    )
-    if since_dt:
-        qs = qs.filter(
-            Q(payment_date__gt=since_dt)
-            | Q(payment_date__isnull=True, payment_completed_at__gt=since_dt)
-        )
-    return qs
-
-
-def _sum_contributions(payments_qs):
-    total = Decimal('0.00')
-    for payment in payments_qs.iterator():
-        total += payment.get_contribution_collected()
-    return total.quantize(Decimal('0.01'))
 
 
 def _sum_penalties_collected(payments_qs):
@@ -57,41 +35,67 @@ def _sum_unpaid_penalties(member, today=None):
     return total.quantize(Decimal('0.01'))
 
 
+def _all_paid_contributions(member):
+    total = Decimal('0.00')
+    for payment in member.payments.filter(status='Paid', is_cancelled=False).only(
+        'amount', 'base_amount_paid',
+    ):
+        total += payment.get_contribution_collected()
+    return total.quantize(Decimal('0.01'))
+
+
+def _all_completed_withdrawals(member):
+    total = Withdrawal.objects.filter(member=member, status='Completed').aggregate(
+        total=Sum('withdrawal_amount'),
+    )['total']
+    return Decimal(total or 0).quantize(Decimal('0.01'))
+
+
 def calculate_withdrawal_amount(member, today=None):
-    """Calculate final pedi settlement withdrawal for a member."""
+    """Pedi settlement withdrawal: opening net + software contributions − software withdrawals.
+
+    Contribution-only (fines/penalties are not added or subtracted from withdrawable pool).
+    """
     today = today or timezone.now().date()
 
-    last_withdrawal = Withdrawal.objects.filter(
-        member=member,
-        status='Completed',
-    ).order_by('-processed_at').first()
+    try:
+        from opening_balance.services import get_member_withdrawal_breakdown
+        breakdown = get_member_withdrawal_breakdown(member)
+        opening = breakdown['opening_contribution_balance']
+        software_contrib = breakdown['software_contribution_balance']
+        software_withdrawn = breakdown['software_withdrawals_taken']
+        withdrawable_amount = breakdown['withdrawable_amount']
+    except ImportError:
+        opening = Decimal('0.00')
+        software_contrib = _all_paid_contributions(member)
+        software_withdrawn = _all_completed_withdrawals(member)
+        withdrawable_amount = max(
+            (software_contrib - software_withdrawn).quantize(Decimal('0.01')),
+            Decimal('0.00'),
+        )
 
-    since_dt = last_withdrawal.processed_at if last_withdrawal else None
-    paid_since = _paid_contributions_queryset(member, since_dt=since_dt)
-
-    total_contribution = _sum_contributions(paid_since)
-    penalties_collected = _sum_penalties_collected(paid_since)
+    paid_qs = member.payments.filter(status='Paid', is_cancelled=False)
+    penalties_collected = _sum_penalties_collected(paid_qs)
     unpaid_penalties = _sum_unpaid_penalties(member, today=today)
-
-    withdrawable_amount = (total_contribution - unpaid_penalties).quantize(Decimal('0.01'))
-    if withdrawable_amount < 0:
-        withdrawable_amount = Decimal('0.00')
-
-    all_time_contribution = _sum_contributions(_paid_contributions_queryset(member))
-    all_time_penalties = _sum_penalties_collected(_paid_contributions_queryset(member))
+    total_contribution_pool = (opening + software_contrib).quantize(Decimal('0.01'))
 
     return {
-        'total_contribution_paid': total_contribution,
+        'opening_contribution_balance': opening,
+        'software_contribution_balance': software_contrib,
+        'software_withdrawals_taken': software_withdrawn,
+        'opening_balance_included': opening,
+        'opening_contribution_included': opening,
+        'total_contribution_paid': total_contribution_pool,
         'penalties_already_paid': penalties_collected,
         'unpaid_penalties_due': unpaid_penalties,
         'withdrawable_amount': withdrawable_amount,
-        'all_time_contribution': all_time_contribution,
-        'all_time_penalties_paid': all_time_penalties,
-        'since_last_withdrawal': since_dt is not None,
-        'total_pedi_paid': total_contribution,
+        'all_time_contribution': total_contribution_pool,
+        'all_time_penalties_paid': penalties_collected,
+        'since_last_withdrawal': software_withdrawn > 0,
+        'total_pedi_paid': total_contribution_pool,
         'total_pedi_penalties': unpaid_penalties,
         'total_penalties': unpaid_penalties,
-        'total_paid': total_contribution,
+        'total_paid': total_contribution_pool,
         'total_loan_paid': Decimal('0.00'),
         'total_loan_penalties': Decimal('0.00'),
     }
@@ -117,30 +121,27 @@ def get_member_withdrawal_snapshot(member):
     }
 
 
-def can_member_withdraw(member):
+def can_member_withdraw(member, exclude_request_id=None):
     """Check if member can request withdrawal."""
-    eligibility = get_member_withdrawal_eligibility(member)
+    eligibility = get_member_withdrawal_eligibility(member, exclude_request_id=exclude_request_id)
     errors = list(eligibility['errors'])
 
     calc = calculate_withdrawal_amount(member)
-    if calc['all_time_contribution'] <= 0:
-        errors.append('Cannot withdraw: No paid pedi contributions to withdraw.')
+    pool = calc['opening_contribution_balance'] + calc['software_contribution_balance']
+    if pool <= 0:
+        errors.append('Cannot withdraw: No contribution balance available.')
 
     if eligibility['can_withdraw'] and calc['withdrawable_amount'] <= 0:
-        errors.append(
-            'Cannot withdraw: Your withdrawable amount is zero (unpaid penalties may exceed contributions).'
-        )
+        errors.append('Cannot withdraw: Your withdrawable amount is zero.')
 
     return len(errors) == 0, errors
 
 
 def has_pending_withdrawal(member):
-    """Member has a pending withdrawal request awaiting admin action."""
     return WithdrawalRequest.objects.filter(member=member, status='Pending').exists()
 
 
 def has_open_withdrawal_request(member):
-    """Pending or approved (under review) — blocks duplicate requests."""
     return WithdrawalRequest.objects.filter(
         member=member,
         status__in=OPEN_WITHDRAWAL_STATUSES,
@@ -149,7 +150,6 @@ def has_open_withdrawal_request(member):
 
 @transaction.atomic
 def create_withdrawal_request(member, remarks=''):
-    """Create a withdrawal request for member."""
     member = Member.objects.select_for_update().get(pk=member.pk)
 
     can_withdraw, errors = can_member_withdraw(member)
@@ -176,13 +176,12 @@ def create_withdrawal_request(member, remarks=''):
 
 @transaction.atomic
 def approve_withdrawal_request(withdrawal_request, approved_by, notes=''):
-    """Admin approves withdrawal request and creates withdrawal record."""
     wr = WithdrawalRequest.objects.select_for_update().get(pk=withdrawal_request.pk)
 
     if wr.status != 'Pending':
         return None, 'Request is not pending.'
 
-    can_withdraw, errors = can_member_withdraw(wr.member)
+    can_withdraw, errors = can_member_withdraw(wr.member, exclude_request_id=wr.pk)
     if not can_withdraw:
         return None, ' '.join(errors[:3])
 
@@ -193,8 +192,8 @@ def approve_withdrawal_request(withdrawal_request, approved_by, notes=''):
     withdrawal = Withdrawal.objects.create(
         member=wr.member,
         withdrawal_request=wr,
-        total_paid_amount=calc['total_contribution_paid'],
-        total_penalties_paid=calc['unpaid_penalties_due'],
+        total_paid_amount=calc['withdrawable_amount'],
+        total_penalties_paid=Decimal('0.00'),
         withdrawal_amount=calc['withdrawable_amount'],
         status='Pending',
         processed_by=approved_by,
@@ -211,7 +210,6 @@ def approve_withdrawal_request(withdrawal_request, approved_by, notes=''):
 
 @transaction.atomic
 def process_withdrawal_payment(withdrawal, payment_method='Cash', transaction_reference='', notes=''):
-    """Process withdrawal payment, deactivate member, and close pedi memberships."""
     locked = Withdrawal.objects.select_for_update().get(pk=withdrawal.pk)
 
     if locked.status != 'Pending':
@@ -232,7 +230,6 @@ def process_withdrawal_payment(withdrawal, payment_method='Cash', transaction_re
 
 
 def reject_withdrawal_request(withdrawal_request, reason=''):
-    """Admin rejects withdrawal request."""
     if withdrawal_request.status != 'Pending':
         return False, 'Request is not pending.'
 
@@ -244,7 +241,6 @@ def reject_withdrawal_request(withdrawal_request, reason=''):
 
 
 def get_admin_request_metrics():
-    """Counts for admin dashboard."""
     return {
         'pending_exit_count': MemberPedi.objects.filter(status='Exit Requested').count(),
         'pending_withdrawal_count': WithdrawalRequest.objects.filter(status='Pending').count(),

@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import Q
 from django.contrib.auth.models import User
 from django.utils import timezone
 from datetime import timedelta
@@ -206,6 +207,18 @@ class Payment(models.Model):
 
     class Meta:
         unique_together = ('member', 'pedi', 'month', 'year')
+        indexes = [
+            models.Index(fields=['status', 'is_cancelled']),
+            models.Index(fields=['member', 'status']),
+            models.Index(fields=['year', 'month']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['razorpay_payment_id'],
+                condition=Q(razorpay_payment_id__isnull=False) & ~Q(razorpay_payment_id=''),
+                name='uniq_payment_razorpay_payment_id',
+            ),
+        ]
 
     def get_due_date_exact(self):
         """Return the exact due_date for this payment.
@@ -525,6 +538,16 @@ class LoanTransaction(models.Model):
     status = models.CharField(max_length=20, choices=[('Created', 'Created'), ('Success', 'Success'), ('Failed', 'Failed')], default='Created')
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['razorpay_order_id'], name='uniq_loan_txn_razorpay_order'),
+            models.UniqueConstraint(
+                fields=['razorpay_payment_id'],
+                condition=Q(razorpay_payment_id__isnull=False) & ~Q(razorpay_payment_id=''),
+                name='uniq_loan_txn_razorpay_payment',
+            ),
+        ]
+
     def __str__(self):
         return f"Transaction {self.razorpay_order_id} - {self.status}"
 
@@ -537,6 +560,19 @@ class Transaction(models.Model):
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     status = models.CharField(max_length=20, choices=[('Created', 'Created'), ('Success', 'Success'), ('Failed', 'Failed')], default='Created')
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['razorpay_order_id'], name='uniq_txn_razorpay_order'),
+            models.UniqueConstraint(
+                fields=['razorpay_payment_id'],
+                condition=Q(razorpay_payment_id__isnull=False) & ~Q(razorpay_payment_id=''),
+                name='uniq_txn_razorpay_payment',
+            ),
+        ]
+        indexes = [
+            models.Index(fields=['member', 'status']),
+        ]
 
 
 class LoanApplicationSettings(models.Model):

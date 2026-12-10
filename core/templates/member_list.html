@@ -1,56 +1,75 @@
 {% extends 'base.html' %}
 {% load custom_filters %}
+{% block title %}Members — Pedi Finance{% endblock %}
 {% block content %}
-<div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center">
-        <h4>Members</h4>
-        <a href="{% url 'member_create' %}" class="btn btn-primary">Add Member</a>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Members</h1>
+        <p class="page-subtitle">Manage registered committee members, contact details, and account status.</p>
     </div>
+    <a href="{% url 'member_create' %}" class="btn btn-primary"><i class="fas fa-user-plus me-1"></i> Add Member</a>
+</div>
+
+<div class="card">
     <div class="card-body">
-        <form method="get" class="mb-3">
-            <div class="input-group">
-                <input type="text" name="search" class="form-control" placeholder="Search by name or phone" value="{{ request.GET.search }}">
-                <button class="btn btn-outline-secondary" type="submit">Search</button>
+        <form method="get" class="row g-2 mb-3 align-items-center">
+            <div class="col-md-5">
+                <input type="text" name="search" class="form-control" placeholder="Search by name, username, email, or phone..." value="{{ search_term|default:'' }}">
+            </div>
+            <div class="col-md-3">
+                <select name="status" class="form-select">
+                    <option value="" {% if not status %}selected{% endif %}>All Statuses</option>
+                    <option value="Active" {% if status == 'Active' %}selected{% endif %}>Active</option>
+                    <option value="Inactive" {% if status == 'Inactive' %}selected{% endif %}>Inactive</option>
+                </select>
+            </div>
+            <div class="col-auto">
+                <button class="btn btn-primary" type="submit"><i class="fas fa-magnifying-glass me-1"></i> Filter</button>
+                {% if search_term or status %}
+                <a href="{% url 'member_list' %}" class="btn btn-outline-secondary">Reset</a>
+                {% endif %}
             </div>
         </form>
+
         <div class="table-responsive">
-            <table class="table table-bordered table-striped">
+            <table class="table table-modern">
                 <thead>
                     <tr>
-                        <th>Name</th><th>Username</th><th>Email</th><th>Phone</th><th>Joined Date</th><th>Status</th><th>Total Paid</th><th>Actions</th>
+                        <th>Name</th><th>Username</th><th>Email</th><th>Phone</th><th>Joined</th><th>Status</th><th class="text-end">Total Paid</th><th class="text-end">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for member in members %}
                     <tr>
-                        <td>{{ member.user.get_full_name }}</td>
-                        <td>{{ member.user.username }}</td>
+                        <td class="fw-medium">{{ member.user.get_full_name|default:member.user.username }}</td>
+                        <td class="text-muted">@{{ member.user.username }}</td>
                         <td>{{ member.user.email }}</td>
                         <td>{{ member.phone }}</td>
-                        <td>{{ member.joined_date|date:"d-m-Y" }}</td>
+                        <td>{{ member.joined_date|date:"d M Y" }}</td>
                         <td>
                             {% if member.is_active %}
-                                <span class="badge bg-success">Active</span>
+                                <span class="badge-soft badge-soft-success">Active</span>
                             {% else %}
-                                <span class="badge bg-secondary">Inactive</span>
+                                <span class="badge-soft badge-soft-secondary">Inactive</span>
                             {% endif %}
                         </td>
-                        <td>{{ member.total_paid|currency }}</td>
-                        <td>
-                            <a href="{% url 'member_edit' member.id %}" class="btn btn-sm btn-warning">Edit</a>
+                        <td class="text-end amount fw-semibold">{{ member.total_paid|currency }}</td>
+                        <td class="text-end text-nowrap">
+                            <a href="{% url 'member_edit' member.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
                             {% if member.is_active %}
-                                <a href="{% url 'member_delete' member.id %}" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure you want to deactivate this member?')">Deactivate</a>
+                                <a href="{% url 'member_delete' member.id %}" class="btn btn-sm btn-outline-danger">Deactivate</a>
                             {% else %}
-                                <a href="{% url 'member_activate' member.id %}" class="btn btn-sm btn-success" onclick="return confirm('Activate this member?')">Activate</a>
+                                <a href="{% url 'member_activate' member.id %}" class="btn btn-sm btn-outline-success">Activate</a>
                             {% endif %}
                         </td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="8" class="text-center">No members found.</td></tr>
+                    <tr><td colspan="8" class="text-center py-4 text-muted">No members found.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
+        {% include 'includes/pagination_controls.html' %}
     </div>
 </div>
 {% endblock %}

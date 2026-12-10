@@ -1,26 +1,37 @@
 {% extends 'base.html' %}
 {% load custom_filters %}
+{% block title %}Apply for a Loan — Pedi Finance{% endblock %}
 {% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Apply for a Loan</h1>
+        <p class="page-subtitle">Applications are open until {{ settings.end_date|date:"d M Y" }}.</p>
+    </div>
+    <a href="{% url 'member_loans' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left me-1"></i> My Loans</a>
+</div>
+
 <div class="row justify-content-center">
-    <div class="col-md-6">
+    <div class="col-md-7 col-lg-5">
         <div class="card">
-            <div class="card-header bg-primary text-white">
-                <h4>Apply for a Loan</h4>
-            </div>
-            <div class="card-body">
-                <p>Applications open until {{ settings.end_date|date:"d-m-Y" }}.</p>
-                <form method="post">
+            <div class="card-body p-4">
+                <div class="alert alert-info small mb-4">
+                    <i class="fas fa-circle-info me-1"></i>
+                    Default interest rate: <strong>{{ settings.default_interest_rate }}%</strong> &middot; Default duration: <strong>{{ settings.default_loan_duration_months }} months</strong>.
+                </div>
+                <form method="post" data-loading>
                     {% csrf_token %}
                     <div class="mb-3">
-                        <label>Requested Amount (₹)</label>
-                        <input type="number" name="amount" step="1000" min="1000" class="form-control" required>
+                        <label class="form-label" for="id_amount">Requested Amount (₹)</label>
+                        <input type="number" id="id_amount" name="amount" step="1000" min="1000" class="form-control" placeholder="e.g. 10000" required>
                     </div>
-                    <div class="mb-3">
-                        <label>Purpose (optional)</label>
-                        <textarea name="purpose" class="form-control" rows="3"></textarea>
+                    <div class="mb-4">
+                        <label class="form-label" for="id_purpose">Purpose (optional)</label>
+                        <textarea id="id_purpose" name="purpose" class="form-control" rows="3" placeholder="Brief reason for loan request"></textarea>
                     </div>
-                    <button type="submit" class="btn btn-success">Submit Application</button>
-                    <a href="{% url 'member_dashboard' %}" class="btn btn-secondary">Cancel</a>
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-success flex-grow-1"><i class="fas fa-paper-plane me-1"></i> Submit Application</button>
+                        <a href="{% url 'member_dashboard' %}" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
                 </form>
             </div>
         </div>

@@ -1,33 +1,41 @@
 {% extends 'base.html' %}
 {% load custom_filters %}
+{% block title %}Monthly Payments — Pedi Finance{% endblock %}
 {% block content %}
-<div class="card">
-    <div class="card-header">
-        <h4>Monthly Payments</h4>
-        <p class="mb-0 text-muted small">Mark payments as paid only after confirming the penalty breakdown. Unselected rows stay pending.</p>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Monthly Payments</h1>
+        <p class="page-subtitle">Review penalty breakdowns and confirm cash collections per committee and month.</p>
     </div>
+    <a href="{% url 'pedi_payment_history_menu' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-clock-rotate-left me-1"></i> Payment History</a>
+</div>
+
+<div class="card">
     <div class="card-body">
-        <form method="get" class="row g-3 mb-3">
-            <div class="col-md-4">
+        <form method="get" class="row g-3 mb-4 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label">Pedi Committee</label>
                 <select name="pedi_id" class="form-select" onchange="this.form.submit()">
-                    <option value="">Select Pedi</option>
+                    <option value="">Select Pedi...</option>
                     {% for p in pedis %}
                     <option value="{{ p.id }}" {% if selected_pedi and selected_pedi.id == p.id %}selected{% endif %}>{{ p.name }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-md-2">
+            <div class="col-md-2 col-6">
+                <label class="form-label">Month</label>
                 <select name="month" class="form-select">
                     {% for m in months %}
                     <option value="{{ m }}" {% if current_month == m %}selected{% endif %}>{{ m }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-md-2">
+            <div class="col-md-2 col-6">
+                <label class="form-label">Year</label>
                 <input type="number" name="year" class="form-control" value="{{ current_year }}">
             </div>
-            <div class="col-md-2">
-                <button type="submit" class="btn btn-primary">Filter</button>
+            <div class="col-md-auto">
+                <button type="submit" class="btn btn-primary"><i class="fas fa-filter me-1"></i> Filter</button>
             </div>
         </form>
 
@@ -36,71 +44,78 @@
             {% csrf_token %}
             <input type="hidden" name="confirm_payments" id="confirmPaymentsFlag" value="0">
             <div class="table-responsive">
-                <table class="table table-bordered table-hover align-middle">
-                    <thead class="table-light">
+                <table class="table table-modern">
+                    <thead>
                         <tr>
                             <th>Member</th>
-                            <th>Base Amount</th>
+                            <th class="text-end">Base Amount</th>
                             <th>Due Date</th>
                             <th>Grace Days</th>
-                            <th>Penalty</th>
-                            <th>Final Payable</th>
+                            <th class="text-end">Penalty</th>
+                            <th class="text-end">Final Payable</th>
                             <th>Status</th>
-                            <th>Mark as Paid</th>
+                            <th class="text-center">Mark as Paid</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for item in payments %}
                         {% with b=item.breakdown %}
-                        <tr class="{% if item.effective_status == 'Overdue' %}table-danger{% elif item.status == 'Paid' %}table-success{% endif %}">
-                            <td>{{ item.member.user.get_full_name }}</td>
-                            <td>{{ b.base_amount|currency }}</td>
+                        <tr>
+                            <td class="fw-medium">{{ item.member.user.get_full_name|default:item.member.user.username }}</td>
+                            <td class="text-end amount">{{ b.base_amount|currency }}</td>
                             <td>{{ b.due_date|date:"d M Y" }}</td>
-                            <td>{{ b.grace_days }}</td>
-                            <td>
+                            <td>{{ b.grace_days }} d</td>
+                            <td class="text-end amount">
                                 {% if b.penalty_amount > 0 %}
                                     <span class="text-danger fw-semibold">{{ b.penalty_amount|currency }}</span>
                                 {% else %}
-                                    {{ b.penalty_amount|currency }}
+                                    <span class="text-muted">{{ b.penalty_amount|currency }}</span>
                                 {% endif %}
                             </td>
-                            <td class="fw-semibold">{{ b.final_payable|currency }}</td>
+                            <td class="text-end amount fw-bold">{{ b.final_payable|currency }}</td>
                             <td>
                                 {% if item.status == 'Paid' %}
-                                    <span class="badge bg-success">Paid</span>
+                                    <span class="badge-soft badge-soft-success">Paid</span>
                                 {% elif item.effective_status == 'Overdue' %}
-                                    <span class="badge bg-danger">Overdue</span>
+                                    <span class="badge-soft badge-soft-danger">Overdue</span>
                                 {% else %}
-                                    <span class="badge bg-warning text-dark">Pending</span>
+                                    <span class="badge-soft badge-soft-warning">Pending</span>
                                 {% endif %}
                             </td>
-                            <td>
+                            <td class="text-center">
                                 {% if item.status == 'Pending' %}
                                 <input type="checkbox" class="form-check-input mark-paid-checkbox" name="payment_{{ item.payment.id }}" value="paid">
                                 {% else %}
-                                <span class="text-muted">Already Paid</span>
+                                <span class="text-muted small"><i class="fas fa-check-double text-success me-1"></i>Paid</span>
                                 {% endif %}
                             </td>
                         </tr>
                         {% endwith %}
                         {% empty %}
-                        <tr><td colspan="8" class="text-center">No payment records found for this Pedi and selected month/year.</td></tr>
+                        <tr><td colspan="8" class="text-center py-4 text-muted">No payment records found for this Pedi and selected month/year.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
             {% if payments %}
-            <button type="button" class="btn btn-success" id="confirmPaymentsBtn">
-                Confirm &amp; Mark Selected as Paid
-            </button>
+            <div class="mt-3 pt-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span class="text-muted small">Unselected pending rows remain unchanged.</span>
+                <button type="button" class="btn btn-success" id="confirmPaymentsBtn">
+                    <i class="fas fa-check-circle me-1"></i> Confirm &amp; Mark Selected as Paid
+                </button>
+            </div>
             {% endif %}
         </form>
         {% else %}
-        <p class="text-muted">Select a Pedi to manage monthly payments.</p>
+        <div class="alert alert-light border text-muted mb-0">
+            <i class="fas fa-circle-info me-1 text-primary"></i> Select a Pedi committee above to manage monthly collections.
+        </div>
         {% endif %}
     </div>
 </div>
+{% endblock %}
 
+{% block extra_js %}
 {% if payments %}
 <script>
 document.addEventListener('DOMContentLoaded', function () {

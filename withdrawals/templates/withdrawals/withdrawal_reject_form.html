@@ -1,45 +1,46 @@
 {% extends 'base.html' %}
 {% load custom_filters %}
-
+{% block title %}Reject Withdrawal #{{ request_obj.id }} — Pedi Finance{% endblock %}
 {% block content %}
-<div class="container-fluid">
-    <div class="row">
-        <div class="col-md-6">
-            <h2 class="mb-4">Reject Withdrawal Request #{{ request_obj.id }}</h2>
-            
-            <div class="card mb-4">
-                <div class="card-header">
-                    <h5>Request Summary</h5>
-                </div>
-                <div class="card-body">
-                    <p><strong>Member:</strong> {{ request_obj.member.user.get_full_name }}</p>
-                    <p><strong>Requested Amount:</strong> ₹ {{ request_obj.requested_amount|floatformat:2 }}</p>
-                    <p><strong>Created:</strong> {{ request_obj.created_at|date:"d-m-Y H:i" }}</p>
-                </div>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Reject Withdrawal Request #{{ request_obj.id }}</h1>
+        <p class="page-subtitle">{{ request_obj.member.user.get_full_name|default:request_obj.member.user.username }}</p>
+    </div>
+    <a href="{% url 'withdrawal_admin_detail' request_obj.id %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left me-1"></i> Back</a>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-md-7 col-lg-6">
+        <div class="card mb-4">
+            <div class="card-header"><h5>Request Summary</h5></div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between mb-1"><span class="text-muted">Member</span><strong>{{ request_obj.member.user.get_full_name|default:request_obj.member.user.username }}</strong></div>
+                <div class="d-flex justify-content-between mb-1"><span class="text-muted">Requested Amount</span><strong class="tabular-nums">{{ request_obj.requested_amount|currency }}</strong></div>
+                <div class="d-flex justify-content-between"><span class="text-muted">Created</span><span>{{ request_obj.created_at|date:"d M Y H:i" }}</span></div>
             </div>
-            
-            <div class="alert alert-danger">
-                <strong>Warning:</strong> This action cannot be undone. Please provide a clear rejection reason.
-            </div>
-            
-            <div class="card">
-                <div class="card-header">
-                    <h5>Rejection Details</h5>
-                </div>
-                <div class="card-body">
-                    <form method="post">
-                        {% csrf_token %}
-                        
-                        <div class="form-group mb-3">
-                            <label for="{{ form.reason.id_for_label }}">Rejection Reason *</label>
-                            {{ form.reason }}
-                            <small class="form-text text-muted">This will be visible to the member</small>
-                        </div>
-                        
-                        <button type="submit" class="btn btn-danger">Reject Request</button>
-                        <a href="{% url 'withdrawal_admin_detail' request_obj.id %}" class="btn btn-secondary">Cancel</a>
-                    </form>
-                </div>
+        </div>
+
+        <div class="alert alert-danger small">
+            <strong>Warning:</strong> Rejecting a withdrawal request cannot be undone. Please provide a clear reason.
+        </div>
+
+        <div class="card">
+            <div class="card-header"><h5>Rejection Reason</h5></div>
+            <div class="card-body p-4">
+                <form method="post" data-loading>
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.reason.id_for_label }}">{{ form.reason.label }} *</label>
+                        {{ form.reason }}
+                        <div class="form-text">This reason will be saved on the request.</div>
+                        {% if form.reason.errors %}<div class="text-danger small mt-1">{{ form.reason.errors }}</div>{% endif %}
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-danger"><i class="fas fa-xmark me-1"></i> Reject Request</button>
+                        <a href="{% url 'withdrawal_admin_detail' request_obj.id %}" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

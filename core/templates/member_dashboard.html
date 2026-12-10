@@ -1,173 +1,225 @@
 {% extends 'base.html' %}
 {% load custom_filters %}
+{% block title %}Member Dashboard — Pedi Finance{% endblock %}
 {% block content %}
-<div class="container-fluid">
-    <h2 class="mb-4">Member Dashboard</h2>
-    
-    <div class="row">
-        <div class="col-md-4 mb-3">
-            <div class="card text-white bg-primary">
-                <div class="card-body">
-                    <h5 class="card-title">Total Paid Amount</h5>
-                    <h2>{{ total_paid|currency }}</h2>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Welcome back, {{ member.user.get_full_name|default:member.user.username }}</h1>
+        <p class="page-subtitle">Your personal pedi contributions, active loans, and settlement eligibility.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'member_payments' %}" class="btn btn-primary btn-sm"><i class="fas fa-wallet me-1"></i>My Payments</a>
+        <a href="{% url 'member_loans' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-hand-holding-dollar me-1"></i>My Loans</a>
+        <a href="{% url 'request_withdrawal' %}" class="btn btn-outline-success btn-sm"><i class="fas fa-money-bill-wave me-1"></i>Withdrawal</a>
+    </div>
+</div>
+
+{% if opening_financial and opening_financial.has_opening_record %}
+<div class="section-heading"><i class="fas fa-scale-balanced text-primary"></i> Cutover &amp; Opening Balance Summary</div>
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Opening Balance (Net)</div>
+                    <div class="kpi-value text-primary">{{ opening_financial.opening_contribution_balance|currency }}</div>
                 </div>
+                <span class="kpi-icon kpi-icon-blue"><i class="fas fa-book-open"></i></span>
             </div>
-        </div>
-        <div class="col-md-4 mb-3">
-            <div class="card text-white bg-success">
-                <div class="card-body">
-                    <h5 class="card-title">Withdrawable (Pedi)</h5>
-                    <h2>₹ {{ withdrawable_amount|floatformat:2 }}</h2>
-                    {% if has_pending_withdrawal %}
-                        <small class="d-block">You have a pending withdrawal request.</small>
-                    {% elif not can_withdraw %}
-                        <small class="d-block text-warning">Not eligible to request withdrawal</small>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4 mb-3">
-            <div class="card text-white bg-warning">
-                <div class="card-body">
-                    <h5 class="card-title">Total Loan Due</h5>
-                    <h2>{{ total_loan_due|currency }}</h2>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4 mb-3">
-            <div class="card text-white bg-info">
-                <div class="card-body">
-                    <h5 class="card-title">Active Loans</h5>
-                    <h2>{{ active_loans.count }}</h2>
-                </div>
-            </div>
+            <div class="kpi-meta">Pre-software adjusted balance</div>
         </div>
     </div>
-    <!-- ========== LOAN APPLICATION STATUS ALERT ========== -->
-     
-    {% if member.loan_applications.all %}
-<div class="card mt-3">
-    <div class="card-header">
-        <h5>My Loan Applications</h5>
+    <div class="col-md-4">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Software Contributions</div>
+                    <div class="kpi-value text-success">{{ opening_financial.software_contribution|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-emerald"><i class="fas fa-circle-plus"></i></span>
+            </div>
+            <div class="kpi-meta">Base pedi contributions in software</div>
+        </div>
     </div>
-    <div class="card-body">
-        <div class="table-responsive">
-            <table class="table table-sm">
-                <thead>
-                    <tr>
-                        <th>Requested Amount</th>
-                        <th>Applied Date</th>
-                        <th>Status</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for app in member.loan_applications.all|dictsortreversed:"applied_date" %}
-                    <tr>
-                        <td>{{ app.requested_amount|currency }}</td>
-                        <td>{{ app.applied_date|date:"d-m-Y" }}</td>
-                        <td>
-                            {% if app.status == 'Pending' %}
-                                <span class="badge bg-warning">Pending</span>
-                            {% elif app.status == 'Approved' %}
-                                <span class="badge bg-success">Approved</span>
-                            {% elif app.status == 'Closed' %}
-                                <span class="badge bg-secondary">Closed</span>
-                            {% elif app.status == 'Rejected' %}
-                                <span class="badge bg-danger">Rejected</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            {% if app.status == 'Rejected' %}
-                                <a href="{% url 'apply_loan' %}" class="btn btn-sm btn-primary">Apply Again</a>
-                            {% elif app.status == 'Approved' or app.status == 'Closed' %}
-                                <a href="{% url 'member_loans' %}" class="btn btn-sm btn-info">View Loan</a>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+    <div class="col-md-4">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Software Withdrawals Taken</div>
+                    <div class="kpi-value">{{ opening_financial.software_withdrawals|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-slate"><i class="fas fa-arrow-right-from-bracket"></i></span>
+            </div>
+            <div class="kpi-meta">Completed settlement payouts</div>
         </div>
     </div>
 </div>
 {% endif %}
-    <!-- ================================================= -->
 
-    <div class="row mt-4">
-        <div class="col-12 mb-3">
-            <div class="card">
-                <div class="card-body">
-                    <div class="row text-center">
-                        <div class="col-sm-6 col-md-4 mb-2">
-                            <h6>Active Loan Due</h6>
-                            <h5>₹ {{ total_loan_due|currency }}</h5>
-                        </div>
-                        <div class="col-sm-6 col-md-4 mb-2">
-                            <h6>Pedi Withdrawable</h6>
-                            <h5 class="text-success">₹ {{ withdrawable_amount|floatformat:2 }}</h5>
-                        </div>
-                    </div>
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Total Paid (Software Pedi)</div>
+                    <div class="kpi-value">{{ total_paid|currency }}</div>
                 </div>
+                <span class="kpi-icon kpi-icon-blue"><i class="fas fa-piggy-bank"></i></span>
+            </div>
+            <div class="kpi-meta">Payments recorded in software only</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Withdrawable Balance</div>
+                    <div class="kpi-value text-success">{{ withdrawable_amount|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-emerald"><i class="fas fa-wallet"></i></span>
+            </div>
+            <div class="kpi-meta">
+                {% if has_pending_withdrawal %}
+                    <span class="text-warning fw-medium">Pending withdrawal request submitted</span>
+                {% elif can_withdraw %}
+                    <span class="text-success fw-medium">Eligible to request withdrawal</span>
+                {% else %}
+                    <span class="text-muted">Not yet eligible for withdrawal</span>
+                {% endif %}
             </div>
         </div>
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-header">
-                    <h5>Active Loans</h5>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Total Loan Due</div>
+                    <div class="kpi-value {% if total_loan_due > 0 %}text-danger{% endif %}">{{ total_loan_due|currency }}</div>
                 </div>
-                <div class="card-body">
-                    {% if active_loans %}
-                    <div class="table-responsive">
-                        <table class="table table-bordered">
-                            <thead>
-                                <tr><th>Amount</th><th>Interest</th><th>Total Payable</th><th>Paid</th><th>Due</th></tr>
-                            </thead>
-                            <tbody>
-                                {% for loan in active_loans %}
-                                <tr>
-                                    <td>{{ loan.amount|currency }}</td>
-                                    <td>{{ loan.interest_rate }}%</td>
-                                    <td>{{ loan.total_payable|currency }}</td>
-                                    <td>{{ loan.paid_amount|currency }}</td>
-                                    <td class="{% if loan.remaining_due > 0 %}text-danger{% endif %}">{{ loan.remaining_due|currency }}</td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                    {% else %}
-                    <p>No active loans.</p>
-                    {% endif %}
+                <span class="kpi-icon kpi-icon-rose"><i class="fas fa-file-invoice-dollar"></i></span>
+            </div>
+            <div class="kpi-meta">Remaining principal + interest</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Active Loans</div>
+                    <div class="kpi-value">{{ active_loans.count }}</div>
                 </div>
+                <span class="kpi-icon kpi-icon-amber"><i class="fas fa-hand-holding-dollar"></i></span>
+            </div>
+            <div class="kpi-meta"><a href="{% url 'apply_loan' %}" class="text-decoration-none">Apply for a loan &rarr;</a></div>
+        </div>
+    </div>
+</div>
+
+{% if member.loan_applications.all %}
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5>My Loan Applications</h5>
+        <a href="{% url 'apply_loan' %}" class="btn btn-sm btn-outline-primary">Apply Loan</a>
+    </div>
+    <div class="card-body p-0 table-responsive">
+        <table class="table table-modern">
+            <thead>
+                <tr>
+                    <th>Requested Amount</th>
+                    <th>Applied Date</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for app in member.loan_applications.all|dictsortreversed:"applied_date" %}
+                <tr>
+                    <td class="amount fw-semibold">{{ app.requested_amount|currency }}</td>
+                    <td>{{ app.applied_date|date:"d M Y" }}</td>
+                    <td>
+                        {% if app.status == 'Pending' %}
+                            <span class="badge-soft badge-soft-warning">Pending</span>
+                        {% elif app.status == 'Approved' %}
+                            <span class="badge-soft badge-soft-success">Approved</span>
+                        {% elif app.status == 'Closed' %}
+                            <span class="badge-soft badge-soft-secondary">Closed</span>
+                        {% elif app.status == 'Rejected' %}
+                            <span class="badge-soft badge-soft-danger">Rejected</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if app.status == 'Rejected' %}
+                            <a href="{% url 'apply_loan' %}" class="btn btn-sm btn-primary">Apply Again</a>
+                        {% elif app.status == 'Approved' or app.status == 'Closed' %}
+                            <a href="{% url 'member_loans' %}" class="btn btn-sm btn-outline-primary">View Loan</a>
+                        {% else %}
+                            <span class="text-muted small">Under Review</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5>Active Loans</h5>
+                <a href="{% url 'member_loans' %}" class="btn btn-sm btn-outline-secondary">All Loans</a>
+            </div>
+            <div class="card-body p-0 table-responsive">
+                {% if active_loans %}
+                <table class="table table-modern">
+                    <thead>
+                        <tr><th>Amount</th><th>Rate</th><th>Total</th><th>Paid</th><th class="text-end">Due</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for loan in active_loans %}
+                        <tr>
+                            <td class="amount">{{ loan.amount|currency }}</td>
+                            <td>{{ loan.interest_rate }}%</td>
+                            <td class="amount">{{ loan.total_payable|currency }}</td>
+                            <td class="amount">{{ loan.paid_amount|currency }}</td>
+                            <td class="text-end amount fw-semibold {% if loan.remaining_due > 0 %}text-danger{% endif %}">{{ loan.remaining_due|currency }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p class="text-muted p-4 mb-0 text-center">No active loans.</p>
+                {% endif %}
             </div>
         </div>
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-header">
-                    <h5>Recent Payments</h5>
-                </div>
-                <div class="card-body">
-                    {% if recent_payments %}
-                    <div class="table-responsive">
-                        <table class="table table-bordered">
-                            <thead><tr><th>Pedi</th><th>Month/Year</th><th>Amount</th><th>Date</th></tr></thead>
-                            <tbody>
-                                {% for p in recent_payments %}
-                                <tr>
-                                    <td>{{ p.pedi.name }}</td>
-                                    <td>{{ p.month }}/{{ p.year }}</td>
-                                    <td>{{ p.amount|currency }}</td>
-                                    <td>{{ p.payment_date|date:"d-m-Y" }}</td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                    {% else %}
-                    <p>No payments yet.</p>
-                    {% endif %}
-                </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5>Recent Payments</h5>
+                <a href="{% url 'payment_history' %}" class="btn btn-sm btn-outline-secondary">Full History</a>
+            </div>
+            <div class="card-body p-0 table-responsive">
+                {% if recent_payments %}
+                <table class="table table-modern">
+                    <thead><tr><th>Pedi</th><th>Month/Year</th><th class="text-end">Amount</th><th>Date</th></tr></thead>
+                    <tbody>
+                        {% for p in recent_payments %}
+                        <tr>
+                            <td class="fw-medium">{{ p.pedi.name }}</td>
+                            <td>{{ p.month }}/{{ p.year }}</td>
+                            <td class="text-end amount fw-semibold">{{ p.get_collected_total|currency }}</td>
+                            <td>{{ p.payment_date|date:"d M Y" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p class="text-muted p-4 mb-0 text-center">No payments yet.</p>
+                {% endif %}
             </div>
         </div>
     </div>

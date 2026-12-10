@@ -1,29 +1,36 @@
 {% extends 'base.html' %}
+{% block title %}Sign In — Pedi Finance{% endblock %}
 {% block content %}
-<div class="row justify-content-center mt-5">
-    <div class="col-md-4">
-        <div class="card">
-            <div class="card-header bg-primary text-white text-center">
-                <h4>Login to Pedi System</h4>
+<div class="auth-card mx-auto">
+    <div class="auth-header">
+        <div class="auth-logo"><i class="fas fa-landmark"></i></div>
+        <h4 class="fw-bold mb-1">Pedi Finance Portal</h4>
+        <p class="small text-white-50 mb-0">Sign in to access your committee &amp; loan account</p>
+    </div>
+    <div class="card-body p-4">
+        <form method="post" data-loading>
+            {% csrf_token %}
+            <div class="mb-3">
+                <label class="form-label" for="id_username">Username</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-light"><i class="fas fa-user text-muted"></i></span>
+                    <input type="text" id="id_username" name="username" class="form-control" placeholder="Enter your username" autocomplete="username" required autofocus>
+                </div>
             </div>
-            <div class="card-body">
-                <form method="post">
-                    {% csrf_token %}
-                    <div class="mb-3">
-                        <label>Username</label>
-                        <input type="text" name="username" class="form-control" required>
-                    </div>
-                    <div class="mb-3">
-                        <label>Password</label>
-                        <input type="password" name="password" class="form-control" required>
-                    </div>
-                    <div class="mb-3 text-end">
-                        <a href="{% url 'password_reset_request' %}">Forgot password?</a>
-                    </div>
-                    <button type="submit" class="btn btn-primary w-100">Login</button>
-                </form>
+            <div class="mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label class="form-label mb-0" for="id_password">Password</label>
+                    <a href="{% url 'password_reset_request' %}" class="small text-decoration-none">Forgot password?</a>
+                </div>
+                <div class="input-group">
+                    <span class="input-group-text bg-light"><i class="fas fa-lock text-muted"></i></span>
+                    <input type="password" id="id_password" name="password" class="form-control" placeholder="Enter your password" autocomplete="current-password" required>
+                </div>
             </div>
-        </div>
+            <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+                <i class="fas fa-right-to-bracket me-1"></i> Sign In
+            </button>
+        </form>
     </div>
 </div>
 {% endblock %}

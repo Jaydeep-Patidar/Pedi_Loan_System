@@ -1,257 +1,463 @@
 {% extends 'base.html' %}
 {% load custom_filters %}
+{% block title %}Admin Dashboard — Pedi Finance{% endblock %}
 {% block content %}
-<div class="container-fluid">
-    <h2 class="mb-4">Admin Dashboard</h2>
-    <div class="row">
-        <div class="col-md-3 mb-3">
-            <div class="card text-white bg-primary"><div class="card-body"><h5>Total Members</h5><h2>{{ total_members }}</h2></div></div>
-        </div>
-        <div class="col-md-3 mb-3">
-            <div class="card text-white bg-dark"><div class="card-body"><h5>Pending Withdrawals</h5><h2>{{ pending_withdrawals_count }}</h2></div></div>
-        </div>
-        <div class="col-md-3 mb-3">
-            <div class="card text-white bg-warning"><div class="card-body"><h5>Total Pending Withdrawable</h5><h2>{{ total_pending_withdrawable|currency }}</h2></div></div>
-        </div>
-        <div class="col-md-3 mb-3">
-            <div class="card text-white bg-success"><div class="card-body"><h5>Total Paid (Pedi)</h5><h2>{{ total_collection|currency }}</h2></div></div>
-        </div>
-        <div class="col-md-3 mb-3">
-            <div class="card text-white bg-success"><div class="card-body"><h5>Contribution Collected</h5><h2>{{ total_contribution|currency }}</h2></div></div>
-        </div>
-        <div class="col-md-3 mb-3">
-            <div class="card text-white bg-dark"><div class="card-body"><h5>Total Fine Collected</h5><h2>{{ total_pedi_fine_collected|currency }}</h2></div></div>
-        </div>
-        <div class="col-md-3 mb-3">
-            <div class="card text-white bg-danger"><div class="card-body"><h5>Overdue Payments</h5><h2>{{ overdue_payments_count }}</h2></div></div>
-        </div>
-        <div class="col-md-3 mb-3">
-            <div class="card text-white bg-warning"><div class="card-body"><h5>Pending Exit Requests</h5><h2>{{ request_metrics.pending_exit_count }}</h2></div></div>
-        </div>
-        <div class="col-md-3 mb-3">
-            <div class="card text-white bg-info"><div class="card-body"><h5>Withdrawals Under Review</h5><h2>{{ request_metrics.under_review_withdrawal_count }}</h2></div></div>
-        </div>
-        <div class="col-md-3 mb-3">
-            <div class="card text-white bg-secondary"><div class="card-body"><h5>Rejected Withdrawals</h5><h2>{{ request_metrics.rejected_withdrawal_count }}</h2></div></div>
-        </div>
-        <div class="col-md-3 mb-3">
-            <div class="card text-white bg-info"><div class="card-body"><h5>Total Loan Collection</h5><h2>{{ total_loan_collection|currency }}</h2></div></div>
-        </div>
-        <div class="col-md-3 mb-3">
-            <div class="card text-white bg-secondary"><div class="card-body"><h5>Grand Total Collection</h5><h2>{{ grand_total_collection|currency }}</h2></div></div>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Admin Dashboard</h1>
+        <p class="page-subtitle">Real-time overview of committee collections, loan portfolio, treasury, and member queues.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'member_create' %}" class="btn btn-outline-primary btn-sm"><i class="fas fa-user-plus me-1"></i>Add Member</a>
+        <a href="{% url 'monthly_payments_list' %}" class="btn btn-outline-success btn-sm"><i class="fas fa-money-bill-wave me-1"></i>Monthly Payments</a>
+        <a href="{% url 'loan_create' %}" class="btn btn-primary btn-sm"><i class="fas fa-plus me-1"></i>Issue Loan</a>
+    </div>
+</div>
+
+<!-- Core Financial & Membership Metrics -->
+<div class="section-heading"><i class="fas fa-chart-line text-primary"></i> Committee &amp; Collection Metrics</div>
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Active Members</div>
+                    <div class="kpi-value">{{ total_members }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-blue"><i class="fas fa-users"></i></span>
+            </div>
+            <div class="kpi-meta"><a href="{% url 'member_list' %}" class="text-decoration-none">Manage directory &rarr;</a></div>
         </div>
     </div>
-    <div class="row">
-        <div class="col-md-3 mb-3">
-            <div class="card text-white bg-warning"><div class="card-body"><h5>Loans Given</h5><h2>{{ total_loans|currency }}</h2></div></div>
-        </div>
-        <div class="col-md-3 mb-3">
-            <div class="card text-white bg-danger"><div class="card-body"><h5>Pending Dues</h5><h2>{{ pending_dues|currency }}</h2></div></div>
-        </div>
-        <div class="col-md-3 mb-3">
-            <div class="card text-white bg-success"><div class="card-body"><h5>Total Loan Profit</h5><h2>{{ total_loan_profit|currency }}</h2></div></div>
-        </div>
-        <div class="col-md-3 mb-3">
-            <div class="card text-white bg-dark"><div class="card-body"><h5>Total Loan Fine</h5><h2>{{ total_loan_fine|currency }}</h2></div></div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Grand Total Collection</div>
+                    <div class="kpi-value text-success">{{ grand_total_collection|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-emerald"><i class="fas fa-vault"></i></span>
+            </div>
+            <div class="kpi-meta">Pedi + Loan repayments collected</div>
         </div>
     </div>
-
-    <div class="row">
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-header">Monthly Collection ({{ current_year }})</div>
-                <div class="card-body">
-                    <canvas id="monthlyChart"></canvas>
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Total Paid (Pedi)</div>
+                    <div class="kpi-value">{{ total_collection|currency }}</div>
                 </div>
+                <span class="kpi-icon kpi-icon-indigo"><i class="fas fa-coins"></i></span>
             </div>
+            <div class="kpi-meta">Contrib {{ total_contribution|currency }} &middot; Fine {{ total_pedi_fine_collected|currency }}</div>
         </div>
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-header">Recent Payments</div>
-                <div class="card-body">
-                    <div class="table-responsive">
-                        {% if recent_payments %}
-                        <table class="table table-sm">
-                            <thead>
-                                <tr><th>Member</th><th>Pedi</th><th>Total Paid</th><th>Penalty</th><th>Date</th></tr>
-                            </thead>
-                            <tbody>
-                                {% for p in recent_payments %}
-                                <tr>
-                                    <td>{{ p.member.user.get_full_name }}</td>
-                                    <td>{{ p.pedi.name }}</td>
-                                    <td>{{ p.total_paid|default:p.amount|currency }}</td>
-                                    <td>{{ p.penalty_paid|currency }}</td>
-                                    <td>{{ p.payment_date|date:"d-m-Y" }}</td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                        {% else %}
-                        <p class="text-muted">No recent payments.</p>
-                        {% endif %}
-                    </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Overdue Payments</div>
+                    <div class="kpi-value {% if overdue_payments_count > 0 %}text-danger{% endif %}">{{ overdue_payments_count }}</div>
                 </div>
+                <span class="kpi-icon kpi-icon-rose"><i class="fas fa-clock"></i></span>
             </div>
-            
-            <div class="card mt-3">
-                <div class="card-header">Recent Pedi Withdrawals</div>
-                <div class="card-body">
-                    {% if recent_withdrawals %}
-                    <div class="table-responsive">
-                        <table class="table table-sm">
-                            <thead><tr><th>Member</th><th>Amount</th><th>Date</th></tr></thead>
-                            <tbody>
-                                {% for w in recent_withdrawals %}
-                                <tr>
-                                    <td>{{ w.member.user.get_full_name }}</td>
-                                    <td>{{ w.withdrawal_amount|currency }}</td>
-                                    <td>{{ w.processed_at|date:"d-m-Y" }}</td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                    {% else %}
-                    <p class="text-muted">No recent withdrawals.</p>
-                    {% endif %}
+            <div class="kpi-meta"><a href="{% url 'monthly_payments_list' %}" class="text-decoration-none">Review monthly dues &rarr;</a></div>
+        </div>
+    </div>
+</div>
+
+<!-- Loan Portfolio Metrics -->
+<div class="section-heading"><i class="fas fa-hand-holding-dollar text-indigo"></i> Loan Portfolio</div>
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Loans Given (Active)</div>
+                    <div class="kpi-value">{{ total_loans|currency }}</div>
                 </div>
+                <span class="kpi-icon kpi-icon-amber"><i class="fas fa-hand-holding-dollar"></i></span>
+            </div>
+            <div class="kpi-meta"><a href="{% url 'loan_list' %}" class="text-decoration-none">View all loans &rarr;</a></div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Pending Loan Dues</div>
+                    <div class="kpi-value text-danger">{{ pending_dues|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-rose"><i class="fas fa-file-invoice-dollar"></i></span>
+            </div>
+            <div class="kpi-meta">Total collected: {{ total_loan_collection|currency }}</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Total Loan Profit</div>
+                    <div class="kpi-value text-success">{{ total_loan_profit|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-emerald"><i class="fas fa-arrow-trend-up"></i></span>
+            </div>
+            <div class="kpi-meta">Realized interest above principal</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Total Loan Fine</div>
+                    <div class="kpi-value">{{ total_loan_fine|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-slate"><i class="fas fa-gavel"></i></span>
+            </div>
+            <div class="kpi-meta">Collected: {{ total_loan_fine_collected|currency }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Opening Balance & Treasury -->
+{% if opening_summary %}
+<div class="section-heading"><i class="fas fa-scale-balanced text-info"></i> Treasury &amp; Opening Balance Pool</div>
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card border-primary border-opacity-25">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Available Balance</div>
+                    <div class="kpi-value text-primary">{{ opening_summary.available_balance|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-cyan"><i class="fas fa-wallet"></i></span>
+            </div>
+            <div class="kpi-meta"><a href="{% url 'opening_dashboard' %}" class="text-decoration-none">Fund breakdown &rarr;</a></div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">System Opening Cash</div>
+                    <div class="kpi-value">{{ opening_summary.system_opening_amount|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-blue"><i class="fas fa-sack-dollar"></i></span>
+            </div>
+            <div class="kpi-meta">Member opening: {{ opening_summary.total_member_opening_balances|currency }}</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">System Reserve</div>
+                    <div class="kpi-value">{{ opening_summary.system_reserve|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-slate"><i class="fas fa-shield"></i></span>
+            </div>
+            <div class="kpi-meta">Fine (Software): {{ opening_summary.total_fine_collected|currency }}</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Total Withdrawals</div>
+                    <div class="kpi-value">{{ opening_summary.total_withdrawals|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-amber"><i class="fas fa-money-bill-transfer"></i></span>
+            </div>
+            <div class="kpi-meta">Active principal out: {{ opening_summary.total_loan_distributed|currency }}</div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Withdrawals & Exit Queue Summary -->
+<div class="section-heading"><i class="fas fa-inbox text-warning"></i> Action Queue &amp; Settlements</div>
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Pending Withdrawals</div>
+                    <div class="kpi-value">{{ pending_withdrawals_count }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-amber"><i class="fas fa-hourglass-half"></i></span>
+            </div>
+            <div class="kpi-meta">Pending value: {{ total_pending_withdrawable|currency }}</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Under Review</div>
+                    <div class="kpi-value">{{ request_metrics.under_review_withdrawal_count }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-cyan"><i class="fas fa-magnifying-glass-dollar"></i></span>
+            </div>
+            <div class="kpi-meta">Rejected: {{ request_metrics.rejected_withdrawal_count }}</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Pending Exit Requests</div>
+                    <div class="kpi-value">{{ request_metrics.pending_exit_count }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-rose"><i class="fas fa-door-open"></i></span>
+            </div>
+            <div class="kpi-meta"><a href="{% url 'pedi_list' %}" class="text-decoration-none">Manage pedis &rarr;</a></div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Contribution Collected</div>
+                    <div class="kpi-value text-emerald">{{ total_contribution|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-emerald"><i class="fas fa-piggy-bank"></i></span>
+            </div>
+            <div class="kpi-meta">Software pedi base contributions</div>
+        </div>
+    </div>
+</div>
+
+<!-- Chart + Recent Payments & Withdrawals -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><i class="fas fa-chart-bar text-primary me-2"></i>Monthly Pedi Collection ({{ current_year }})</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="monthlyChart" height="210"></canvas>
             </div>
         </div>
     </div>
-
-
-    <div class="row">
-        <div class="col-md-6">
-            <div class="card mb-3">
-                <div class="card-header d-flex justify-content-between">
-                    <span>Pending Exit Requests</span>
-                    <a href="{% url 'pedi_list' %}" class="btn btn-sm btn-outline-primary">Manage Pedis</a>
-                </div>
-                <div class="card-body table-responsive">
-                    {% if pending_exit_requests %}
-                    <table class="table table-sm">
-                        <thead><tr><th>Member</th><th>Pedi</th><th>Requested</th></tr></thead>
+    <div class="col-lg-6 d-flex flex-column gap-4">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5>Recent Pedi Payments</h5>
+                <a href="{% url 'pedi_payment_history_menu' %}" class="btn btn-sm btn-outline-secondary">All History</a>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    {% if recent_payments %}
+                    <table class="table table-modern">
+                        <thead>
+                            <tr><th>Member</th><th>Pedi</th><th class="text-end">Total Paid</th><th class="text-end">Penalty</th><th>Date</th></tr>
+                        </thead>
                         <tbody>
-                            {% for mp in pending_exit_requests %}
+                            {% for p in recent_payments %}
                             <tr>
-                                <td>{{ mp.member.user.get_full_name }}</td>
-                                <td>{{ mp.pedi.name }}</td>
-                                <td>{{ mp.member_exit_requested_at|date:"d-m-Y" }}</td>
+                                <td class="fw-medium">{{ p.member.user.get_full_name }}</td>
+                                <td>{{ p.pedi.name }}</td>
+                                <td class="text-end amount fw-semibold">{{ p.total_paid|default:p.amount|currency }}</td>
+                                <td class="text-end amount text-muted">{{ p.penalty_paid|currency }}</td>
+                                <td>{{ p.payment_date|date:"d M Y" }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
                     </table>
                     {% else %}
-                    <p class="text-muted mb-0">No pending exit requests.</p>
-                    {% endif %}
-                </div>
-            </div>
-            <div class="card">
-                <div class="card-header d-flex justify-content-between">
-                    <span>Pending Withdrawal Requests</span>
-                    <a href="{% url 'withdrawal_requests_admin_list' %}" class="btn btn-sm btn-outline-primary">View All</a>
-                </div>
-                <div class="card-body table-responsive">
-                    {% if pending_withdrawal_requests %}
-                    <table class="table table-sm">
-                        <thead><tr><th>Member</th><th>Amount</th><th>Loan</th><th>Pedi</th></tr></thead>
-                        <tbody>
-                            {% for item in pending_withdrawal_requests %}
-                            <tr>
-                                <td><a href="{% url 'withdrawal_admin_detail' item.request.id %}">{{ item.request.member.user.get_full_name }}</a></td>
-                                <td>{{ item.request.calculated_amount|currency }}</td>
-                                <td><small>{{ item.snapshot.loan_status }}</small></td>
-                                <td><small>{{ item.snapshot.pedi_status|truncatechars:40 }}</small></td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                    {% else %}
-                    <p class="text-muted mb-0">No pending withdrawal requests.</p>
+                    <p class="text-muted p-3 mb-0">No recent payments.</p>
                     {% endif %}
                 </div>
             </div>
         </div>
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-header">Withdrawals Under Review (Approved)</div>
-                <div class="card-body table-responsive">
-                    {% if under_review_withdrawals %}
-                    <table class="table table-sm">
-                        <thead><tr><th>Member</th><th>Amount</th><th>Created</th></tr></thead>
+
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5>Recent Completed Withdrawals</h5>
+                <a href="{% url 'withdrawal_admin_list' %}" class="btn btn-sm btn-outline-secondary">Transactions</a>
+            </div>
+            <div class="card-body p-0">
+                {% if recent_withdrawals %}
+                <div class="table-responsive">
+                    <table class="table table-modern">
+                        <thead><tr><th>Member</th><th class="text-end">Amount</th><th>Processed</th></tr></thead>
                         <tbody>
-                            {% for wr in under_review_withdrawals %}
+                            {% for w in recent_withdrawals %}
                             <tr>
-                                <td><a href="{% url 'withdrawal_admin_detail' wr.id %}">{{ wr.member.user.get_full_name }}</a></td>
-                                <td>{{ wr.calculated_amount|currency }}</td>
-                                <td>{{ wr.created_at|date:"d-m-Y" }}</td>
+                                <td class="fw-medium">{{ w.member.user.get_full_name }}</td>
+                                <td class="text-end amount fw-semibold">{{ w.withdrawal_amount|currency }}</td>
+                                <td>{{ w.processed_at|date:"d M Y" }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
                     </table>
-                    {% else %}
-                    <p class="text-muted mb-0">No withdrawals under review.</p>
-                    {% endif %}
                 </div>
+                {% else %}
+                <p class="text-muted p-3 mb-0">No recent withdrawals.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Pending Queues -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5>Pending Exit Requests</h5>
+                <a href="{% url 'pedi_list' %}" class="btn btn-sm btn-outline-primary">Manage Pedis</a>
+            </div>
+            <div class="card-body p-0 table-responsive">
+                {% if pending_exit_requests %}
+                <table class="table table-modern">
+                    <thead><tr><th>Member</th><th>Pedi</th><th>Requested</th><th>Action</th></tr></thead>
+                    <tbody>
+                        {% for mp in pending_exit_requests %}
+                        <tr>
+                            <td class="fw-medium">{{ mp.member.user.get_full_name }}</td>
+                            <td>{{ mp.pedi.name }}</td>
+                            <td>{{ mp.member_exit_requested_at|date:"d M Y" }}</td>
+                            <td><a href="{% url 'assign_members' mp.pedi.id %}" class="btn btn-sm btn-outline-primary">Review</a></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p class="text-muted p-3 mb-0">No pending exit requests.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5>Pending Withdrawal Requests</h5>
+                <a href="{% url 'withdrawal_requests_admin_list' %}" class="btn btn-sm btn-outline-primary">View All</a>
+            </div>
+            <div class="card-body p-0 table-responsive">
+                {% if pending_withdrawal_requests %}
+                <table class="table table-modern">
+                    <thead><tr><th>Member</th><th class="text-end">Amount</th><th>Loan</th><th>Pedi</th></tr></thead>
+                    <tbody>
+                        {% for item in pending_withdrawal_requests %}
+                        <tr>
+                            <td><a href="{% url 'withdrawal_admin_detail' item.request.id %}" class="fw-medium text-decoration-none">{{ item.request.member.user.get_full_name }}</a></td>
+                            <td class="text-end amount fw-semibold">{{ item.request.calculated_amount|currency }}</td>
+                            <td><span class="badge-soft badge-soft-secondary">{{ item.snapshot.loan_status }}</span></td>
+                            <td><small class="text-muted">{{ item.snapshot.pedi_status|truncatechars:36 }}</small></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p class="text-muted p-3 mb-0">No pending withdrawal requests.</p>
+                {% endif %}
             </div>
         </div>
     </div>
 
-    <div class="row">
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-header">Recent Members</div>
-                <div class="card-body">
-                    <div class="table-responsive">
-                        {% if recent_members %}
-                        <table class="table table-sm">
-                            <thead>
-                                <tr><th>Name</th><th>Email</th><th>Phone</th><th>Joined Date</th></tr>
-                            </thead>
-                            <tbody>
-                                {% for m in recent_members %}
-                                <tr>
-                                    <td>{{ m.user.get_full_name }}</td>
-                                    <td>{{ m.user.email }}</td>
-                                    <td>{{ m.phone }}</td>
-                                    <td>{{ m.joined_date|date:"d-m-Y" }}</td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                        {% else %}
-                        <p class="text-muted">No members found.</p>
-                        {% endif %}
-                    </div>
-                </div>
+    <div class="col-lg-6 d-flex flex-column gap-4">
+        <div class="card">
+            <div class="card-header">
+                <h5>Withdrawals Under Review (Approved)</h5>
+            </div>
+            <div class="card-body p-0 table-responsive">
+                {% if under_review_withdrawals %}
+                <table class="table table-modern">
+                    <thead><tr><th>Member</th><th class="text-end">Amount</th><th>Created</th></tr></thead>
+                    <tbody>
+                        {% for wr in under_review_withdrawals %}
+                        <tr>
+                            <td><a href="{% url 'withdrawal_admin_detail' wr.id %}" class="fw-medium text-decoration-none">{{ wr.member.user.get_full_name }}</a></td>
+                            <td class="text-end amount fw-semibold">{{ wr.calculated_amount|currency }}</td>
+                            <td>{{ wr.created_at|date:"d M Y" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p class="text-muted p-3 mb-0">No withdrawals under review.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5>Recent Members</h5>
+                <a href="{% url 'member_list' %}" class="btn btn-sm btn-outline-secondary">Directory</a>
+            </div>
+            <div class="card-body p-0 table-responsive">
+                {% if recent_members %}
+                <table class="table table-modern">
+                    <thead>
+                        <tr><th>Name</th><th>Email</th><th>Phone</th><th>Joined</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for m in recent_members %}
+                        <tr>
+                            <td class="fw-medium">{{ m.user.get_full_name }}</td>
+                            <td class="text-muted">{{ m.user.email }}</td>
+                            <td>{{ m.phone }}</td>
+                            <td>{{ m.joined_date|date:"d M Y" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p class="text-muted p-3 mb-0">No members found.</p>
+                {% endif %}
             </div>
         </div>
     </div>
 </div>
 
 {{ monthly_summary_json|json_script:"monthlyData" }}
+{% endblock %}
 
+{% block extra_js %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
     const monthlyData = JSON.parse(document.getElementById('monthlyData').textContent);
-    const months = monthlyData.map(item => item.month);
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const labels = monthlyData.map(item => monthNames[(item.month - 1)] || item.month);
     const amounts = monthlyData.map(item => item.amount);
 
     const ctx = document.getElementById('monthlyChart').getContext('2d');
     new Chart(ctx, {
         type: 'bar',
         data: {
-            labels: months,
+            labels: labels,
             datasets: [{
-                label: 'Amount (₹)',
+                label: 'Collection (₹)',
                 data: amounts,
-                backgroundColor: '#007bff'
+                backgroundColor: 'rgba(37, 99, 235, 0.85)',
+                hoverBackgroundColor: '#1d4ed8',
+                borderRadius: 6,
+                borderSkipped: false,
             }]
         },
         options: {
             responsive: true,
-            scales: { y: { beginAtZero: true } }
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: function (ctx) {
+                            return ' ₹' + Number(ctx.parsed.y).toLocaleString('en-IN', { minimumFractionDigits: 2 });
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { grid: { display: false } },
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: function (value) { return '₹' + Number(value).toLocaleString('en-IN'); }
+                    }
+                }
+            }
         }
     });
 </script>

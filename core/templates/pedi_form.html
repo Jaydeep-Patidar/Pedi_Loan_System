@@ -1,31 +1,54 @@
 {% extends 'base.html' %}
+{% block title %}{{ title }} — Pedi Finance{% endblock %}
 {% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{{ title }}</h1>
+        <p class="page-subtitle">Configure installment amount, duration, due day (1–28), and overdue penalty rules.</p>
+    </div>
+    <a href="{% url 'pedi_list' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left me-1"></i> Back to Pedis</a>
+</div>
+
 <div class="row justify-content-center">
-    <div class="col-md-6">
+    <div class="col-lg-7">
         <div class="card">
-            <div class="card-header">
-                <h4>{{ title }}</h4>
-            </div>
-            <div class="card-body">
+            <div class="card-body p-4">
                 {% if form.financial_locked %}
-                <div class="alert alert-warning">Financial settings cannot be modified after members or payments are created for this pedi.</div>
+                <div class="alert alert-warning d-flex align-items-center gap-2">
+                    <i class="fas fa-lock"></i>
+                    <div>Financial settings cannot be modified after members or payments are created for this pedi.</div>
+                </div>
                 {% endif %}
-                <form method="post">
+                <form method="post" class="modern-form" data-loading>
                     {% csrf_token %}
+                    {% if form.non_field_errors %}
+                    <div class="alert alert-danger small">{{ form.non_field_errors }}</div>
+                    {% endif %}
                     {% for field in form %}
-                    <div class="mb-3">
-                        <label class="form-label">{{ field.label }}</label>
-                        {{ field }}
-                        {% if field.errors %}<div class="text-danger">{{ field.errors }}</div>{% endif %}
+                    <div class="mb-3 {% if field.field.widget.input_type == 'checkbox' %}form-check{% endif %}">
+                        {% if field.field.widget.input_type == 'checkbox' %}
+                            {{ field }}
+                            <label class="form-check-label fw-medium" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {% else %}
+                            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                        {% endif %}
+                        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                        {% if field.errors %}<div class="text-danger small mt-1">{{ field.errors }}</div>{% endif %}
                     </div>
                     {% endfor %}
-                    <button type="submit" class="btn btn-primary">Save</button>
-                    <a href="{% url 'pedi_list' %}" class="btn btn-secondary">Cancel</a>
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-check me-1"></i> Save Pedi</button>
+                        <a href="{% url 'pedi_list' %}" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
                 </form>
             </div>
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         const penaltyEnabled = document.getElementById('id_penalty_enabled');
@@ -34,13 +57,9 @@
         const percentagePenalty = document.getElementById('id_enable_percentage_penalty');
 
         function syncPenaltyCheckboxes(changed) {
-            if (!changed.checked) {
-                return;
-            }
+            if (!changed.checked) return;
             [lateFee, fixedPenalty, percentagePenalty].forEach(function (checkbox) {
-                if (checkbox !== changed && checkbox) {
-                    checkbox.checked = false;
-                }
+                if (checkbox !== changed && checkbox) checkbox.checked = false;
             });
         }
 
@@ -57,9 +76,7 @@
         [lateFee, fixedPenalty, percentagePenalty].forEach(function (checkbox) {
             if (checkbox) {
                 checkbox.addEventListener('change', function () {
-                    if (this.checked) {
-                        syncPenaltyCheckboxes(this);
-                    }
+                    if (this.checked) syncPenaltyCheckboxes(this);
                 });
             }
         });

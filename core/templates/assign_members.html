@@ -1,56 +1,76 @@
 {% extends 'base.html' %}
 {% load custom_filters %}
+{% block title %}Assign Members — {{ pedi.name }}{% endblock %}
 {% block content %}
-<div class="card">
-    <div class="card-header">
-        <h4>Assign Members to {{ pedi.name }}</h4>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Assign Members — {{ pedi.name }}</h1>
+        <p class="page-subtitle">Add active members to generate monthly schedules from their joining month, or review exit requests.</p>
     </div>
+    <a href="{% url 'pedi_list' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left me-1"></i> Back to Pedis</a>
+</div>
+
+<div class="card">
     <div class="card-body">
-        <p class="text-muted">Existing Pedi memberships are preserved. Use this page to add new members and generate payments from their actual join date.</p>
-        <form method="post">
+        <form method="post" id="assignMembersForm" data-loading>
             {% csrf_token %}
             <div class="table-responsive">
-                <table class="table table-bordered">
-                    <thead><tr><th>Add</th><th>Name</th><th>Phone</th><th>Joined Date</th><th>Actions</th></tr></thead>
+                <table class="table table-modern">
+                    <thead><tr><th style="width: 60px;">Add</th><th>Member</th><th>Phone</th><th>Joined</th><th class="text-end">Membership / Exit</th></tr></thead>
                     <tbody>
                         {% for member in members %}
                         <tr>
                             <td>
                                 {% if member.id in assigned %}
-                                    <input type="checkbox" checked disabled>
+                                    <input type="checkbox" class="form-check-input" checked disabled>
                                     <input type="hidden" name="members" value="{{ member.id }}">
                                 {% else %}
-                                    <input type="checkbox" name="members" value="{{ member.id }}">
+                                    <input type="checkbox" class="form-check-input" name="members" value="{{ member.id }}">
                                 {% endif %}
                             </td>
-                            <td>{{ member.user.get_full_name }}</td>
+                            <td class="fw-medium">{{ member.user.get_full_name|default:member.user.username }}</td>
                             <td>{{ member.phone }}</td>
-                            <td>{{ member.joined_date|date:"d-m-Y" }}</td>
-                            <td>
+                            <td>{{ member.joined_date|date:"d M Y" }}</td>
+                            <td class="text-end">
                                 {% if member.id in existing_memberships %}
                                     {% with membership=existing_memberships|get_item:member.id %}
                                         {% if membership.status == 'Exit Requested' %}
-                                            <span class="badge bg-warning">Exit Requested</span>
-                                            <a href="{% url 'pedi_member_exit' pedi.id member.id %}" class="btn btn-sm btn-outline-danger ms-2">Approve Exit</a>
-                                            <a href="{% url 'reject_member_exit_request' pedi.id member.id %}" class="btn btn-sm btn-outline-secondary ms-2" onclick="return confirm('Reject this exit request?')">Reject</a>
+                                            <span class="badge-soft badge-soft-warning me-2">Exit Requested</span>
+                                            <a href="{% url 'pedi_member_exit' pedi.id member.id %}" class="btn btn-sm btn-outline-danger">Approve Exit</a>
+                                            <button type="submit" form="reject-exit-{{ member.id }}" class="btn btn-sm btn-outline-secondary ms-1" onclick="return confirm('Reject this exit request?')">Reject</button>
                                         {% elif membership.status == 'Exited' %}
-                                            <span class="badge bg-secondary">Exited</span>
+                                            <span class="badge-soft badge-soft-secondary">Exited</span>
                                         {% else %}
                                             <a href="{% url 'pedi_member_exit' pedi.id member.id %}" class="btn btn-sm btn-outline-danger">Exit</a>
                                         {% endif %}
                                     {% endwith %}
+                                {% else %}
+                                    <span class="text-muted small">Not assigned</span>
                                 {% endif %}
                             </td>
                         </tr>
                         {% empty %}
-                        <tr><td colspan="4">No members available.</td></tr>
+                        <tr><td colspan="5" class="text-center py-4 text-muted">No members available.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-            <button type="submit" class="btn btn-primary">Assign Members</button>
-            <a href="{% url 'pedi_list' %}" class="btn btn-secondary">Cancel</a>
+            <div class="d-flex gap-2 mt-3">
+                <button type="submit" class="btn btn-primary"><i class="fas fa-user-check me-1"></i> Assign Selected Members</button>
+                <a href="{% url 'pedi_list' %}" class="btn btn-outline-secondary">Cancel</a>
+            </div>
         </form>
+        {% for member in members %}
+            {% if member.id in existing_memberships %}
+                {% with membership=existing_memberships|get_item:member.id %}
+                    {% if membership.status == 'Exit Requested' %}
+                    <form method="post" id="reject-exit-{{ member.id }}" action="{% url 'reject_member_exit_request' pedi.id member.id %}" class="d-none">
+                        {% csrf_token %}
+                    </form>
+                    {% endif %}
+                {% endwith %}
+            {% endif %}
+        {% endfor %}
     </div>
 </div>
 {% endblock %}

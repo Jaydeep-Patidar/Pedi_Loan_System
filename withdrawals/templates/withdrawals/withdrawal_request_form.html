@@ -1,113 +1,116 @@
 {% extends 'base.html' %}
 {% load custom_filters %}
-
+{% block title %}Request Withdrawal — Pedi Finance{% endblock %}
 {% block content %}
-<div class="container-fluid">
-    <div class="row">
-        <div class="col-md-8">
-            <h2 class="mb-4">Request Final Settlement Withdrawal</h2>
-            
-            {% if not can_withdraw %}
-            <div class="alert alert-danger">
-                <h5>You are not eligible for withdrawal</h5>
-                <ul class="mb-0">
-                    {% for error in errors %}
-                    <li>{{ error }}</li>
-                    {% endfor %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Request Final Settlement Withdrawal</h1>
+        <p class="page-subtitle">Review eligibility requirements and your contribution-only settlement calculation.</p>
+    </div>
+    <a href="{% url 'withdrawal_requests_list' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-list-check me-1"></i> My Requests</a>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        {% if not can_withdraw %}
+        <div class="alert alert-danger mb-4">
+            <h6 class="fw-bold mb-2"><i class="fas fa-circle-exclamation me-1"></i> You are not eligible for withdrawal yet</h6>
+            <ul class="mb-0 ps-3">
+                {% for error in errors %}
+                <li>{{ error }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% if eligibility %}
+        <div class="card mb-4">
+            <div class="card-header"><h5>Eligibility Checklist</h5></div>
+            <div class="card-body p-0">
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-4 py-3">
+                        <span>All loans closed</span>
+                        {% if eligibility.loan.ok %}<span class="badge-soft badge-soft-success">Cleared</span>{% else %}<span class="badge-soft badge-soft-danger">Pending</span>{% endif %}
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-4 py-3">
+                        <span>All pedi dues cleared</span>
+                        {% if eligibility.pedi_payments.ok %}<span class="badge-soft badge-soft-success">Cleared</span>{% else %}<span class="badge-soft badge-soft-danger">Pending</span>{% endif %}
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-4 py-3">
+                        <span>Pedi memberships settled (Exited / Completed)</span>
+                        {% if eligibility.pedi_memberships.ok %}<span class="badge-soft badge-soft-success">Settled</span>{% else %}<span class="badge-soft badge-soft-danger">Active</span>{% endif %}
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-4 py-3">
+                        <span>No pending exit request</span>
+                        {% if not eligibility.has_pending_exit %}<span class="badge-soft badge-soft-success">Clear</span>{% else %}<span class="badge-soft badge-soft-warning">Pending</span>{% endif %}
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-4 py-3">
+                        <span>No open withdrawal request</span>
+                        {% if not eligibility.open_withdrawal_request %}<span class="badge-soft badge-soft-success">Clear</span>{% else %}<span class="badge-soft badge-soft-warning">Submitted</span>{% endif %}
+                    </li>
                 </ul>
             </div>
-            {% if eligibility %}
-            <div class="card mb-4">
-                <div class="card-header"><h6 class="mb-0">Eligibility Checklist</h6></div>
-                <div class="card-body">
-                    <ul class="list-group list-group-flush">
-                        <li class="list-group-item d-flex justify-content-between">
-                            <span>All loans closed</span>
-                            {% if eligibility.loan.ok %}<span class="badge bg-success">Yes</span>{% else %}<span class="badge bg-danger">No</span>{% endif %}
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between">
-                            <span>All pedi dues cleared</span>
-                            {% if eligibility.pedi_payments.ok %}<span class="badge bg-success">Yes</span>{% else %}<span class="badge bg-danger">No</span>{% endif %}
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between">
-                            <span>Pedi memberships settled (Exited/Completed)</span>
-                            {% if eligibility.pedi_memberships.ok %}<span class="badge bg-success">Yes</span>{% else %}<span class="badge bg-danger">No</span>{% endif %}
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between">
-                            <span>No pending exit request</span>
-                            {% if not eligibility.has_pending_exit %}<span class="badge bg-success">Yes</span>{% else %}<span class="badge bg-danger">Pending</span>{% endif %}
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between">
-                            <span>No open withdrawal request</span>
-                            {% if not eligibility.open_withdrawal_request %}<span class="badge bg-success">Yes</span>{% else %}<span class="badge bg-danger">Submitted</span>{% endif %}
-                        </li>
-                    </ul>
-                    {% if snapshot %}
-                    <p class="small text-muted mt-2 mb-0">Loan: {{ snapshot.loan_status }} · Pedi: {{ snapshot.pedi_status }}</p>
-                    {% endif %}
-                </div>
-            </div>
-            {% endif %}
-            {% else %}
-            <div class="card mb-4">
-                <div class="card-header">
-                    <h5>Pedi Withdrawal Calculation</h5>
-                </div>
-                <div class="card-body">
-                    <table class="table table-sm">
-                        <tr>
-                            <td><strong>Pedi Contributions Paid{% if calculation.since_last_withdrawal %} (since last withdrawal){% endif %}:</strong></td>
-                            <td class="text-end">₹ {{ calculation.total_contribution_paid|floatformat:2 }}</td>
-                        </tr>
-                        {% if calculation.penalties_already_paid > 0 %}
-                        <tr>
-                            <td><strong>Penalties Already Paid</strong> <small class="text-muted">(not refunded)</small></td>
-                            <td class="text-end text-muted">₹ {{ calculation.penalties_already_paid|floatformat:2 }}</td>
-                        </tr>
-                        {% endif %}
-                        <tr>
-                            <td><strong>Unpaid Penalties/Fines Due:</strong></td>
-                            <td class="text-end text-danger">- ₹ {{ calculation.unpaid_penalties_due|floatformat:2 }}</td>
-                        </tr>
-                        <tr class="table-success fw-bold">
-                            <td><strong>Final Withdrawable Amount:</strong></td>
-                            <td class="text-end text-success">₹ {{ calculation.withdrawable_amount|floatformat:2 }}</td>
-                        </tr>
-                    </table>
-                </div>
-            </div>
-            
-            <div class="card">
-                <div class="card-header">
-                    <h5>Submit Request</h5>
-                </div>
-                <div class="card-body">
-                    {% if has_pending_withdrawal %}
-                    <div class="alert alert-warning">
-                        Withdrawal request already submitted. You cannot submit another until it is approved, rejected, or completed.
-                        <br>
-                        <a href="{% url 'withdrawal_requests_list' %}">View My Withdrawal Requests</a>
-                    </div>
-                    {% endif %}
-                    <form method="post">
-                        {% csrf_token %}
-                        
-                        <div class="form-group mb-3">
-                            <label for="{{ form.remarks.id_for_label }}">Remarks (Optional)</label>
-                            {{ form.remarks }}
-                        </div>
-                        
-                        <div class="alert alert-info">
-                            <strong>Note:</strong> After submitting, an administrator will review your request and process the withdrawal.
-                        </div>
-                        
-                        <button type="submit" class="btn btn-primary" {% if has_pending_withdrawal %}disabled{% endif %}>Submit Request</button>
-                        <a href="{% url 'member_dashboard' %}" class="btn btn-secondary">Cancel</a>
-                    </form>
-                </div>
+            {% if snapshot %}
+            <div class="card-footer bg-light small text-muted px-4 py-2">
+                Loan: {{ snapshot.loan_status }} &middot; Pedi: {{ snapshot.pedi_status }}
             </div>
             {% endif %}
         </div>
+        {% endif %}
+        {% else %}
+        <div class="card mb-4">
+            <div class="card-header"><h5>Pedi Withdrawal Calculation</h5></div>
+            <div class="card-body">
+                <table class="table table-modern">
+                    {% if calculation.opening_contribution_balance > 0 %}
+                    <tr>
+                        <td>Opening Balance (Net)</td>
+                        <td class="text-end amount fw-medium">{{ calculation.opening_contribution_balance|currency }}</td>
+                    </tr>
+                    {% endif %}
+                    <tr>
+                        <td>Software Pedi Contributions</td>
+                        <td class="text-end amount fw-medium">{{ calculation.software_contribution_balance|currency }}</td>
+                    </tr>
+                    {% if calculation.software_withdrawals_taken > 0 %}
+                    <tr>
+                        <td>Software Withdrawals Taken</td>
+                        <td class="text-end amount text-danger">− {{ calculation.software_withdrawals_taken|currency }}</td>
+                    </tr>
+                    {% endif %}
+                    <tr class="table-success fw-bold">
+                        <td>Withdrawable Amount</td>
+                        <td class="text-end amount text-success fs-5">{{ calculation.withdrawable_amount|currency }}</td>
+                    </tr>
+                </table>
+                <p class="small text-muted mt-3 mb-0">Contribution-only settlement (fines/penalties are not included in the withdrawable pool).</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><h5>Submit Request</h5></div>
+            <div class="card-body p-4">
+                {% if has_pending_withdrawal %}
+                <div class="alert alert-warning">
+                    Withdrawal request already submitted. You cannot submit another until it is reviewed.
+                    <a href="{% url 'withdrawal_requests_list' %}" class="alert-link ms-1">View My Requests &rarr;</a>
+                </div>
+                {% endif %}
+                <form method="post" data-loading>
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.remarks.id_for_label }}">Remarks (Optional)</label>
+                        {{ form.remarks }}
+                    </div>
+                    <div class="alert alert-info small">
+                        <strong>Note:</strong> Once approved and settled by an administrator, your membership account will be closed.
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary" {% if has_pending_withdrawal %}disabled{% endif %}>Submit Request</button>
+                        <a href="{% url 'member_dashboard' %}" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

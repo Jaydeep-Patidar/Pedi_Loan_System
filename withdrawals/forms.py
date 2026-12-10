@@ -17,8 +17,22 @@ class WithdrawalRequestForm(forms.ModelForm):
         }
 
 
+class WithdrawalApproveNotesForm(forms.Form):
+    """Form for admin to approve a pending withdrawal request."""
+
+    notes = forms.CharField(
+        widget=forms.Textarea(attrs={
+            'class': 'form-control',
+            'rows': 3,
+            'placeholder': 'Optional approval notes for settlement processing',
+        }),
+        required=False,
+        label='Approval Notes',
+    )
+
+
 class WithdrawalApprovalForm(forms.Form):
-    """Form for admin to approve withdrawal requests."""
+    """Form for admin to record withdrawal settlement payment details."""
 
     PAYMENT_METHOD_CHOICES = (
         ('Cash', 'Cash'),
@@ -28,7 +42,7 @@ class WithdrawalApprovalForm(forms.Form):
 
     payment_method = forms.ChoiceField(
         choices=PAYMENT_METHOD_CHOICES,
-        widget=forms.Select(attrs={'class': 'form-control'}),
+        widget=forms.Select(attrs={'class': 'form-select'}),
         label='Payment Method'
     )
     transaction_reference = forms.CharField(
@@ -36,7 +50,7 @@ class WithdrawalApprovalForm(forms.Form):
         required=False,
         widget=forms.TextInput(attrs={
             'class': 'form-control',
-            'placeholder': 'e.g., Check number, Bank Ref ID'
+            'placeholder': 'e.g., Cheque number, Bank Ref ID, UPI ref'
         }),
         label='Transaction Reference'
     )
@@ -47,4 +61,18 @@ class WithdrawalApprovalForm(forms.Form):
             'placeholder': 'Additional notes'
         }),
         required=False
+    )
+
+
+class WithdrawalRejectionForm(forms.Form):
+    """Form for admin to reject a pending withdrawal request."""
+
+    reason = forms.CharField(
+        required=True,
+        widget=forms.Textarea(attrs={
+            'class': 'form-control',
+            'rows': 3,
+            'placeholder': 'Provide a clear reason for rejecting this withdrawal request',
+        }),
+        label='Rejection Reason',
     )

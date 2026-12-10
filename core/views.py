@@ -1,4 +1,12 @@
+import hashlib
+import hmac
+import logging
+
+from django.conf import settings
+from django.db import connection
 from django.shortcuts import render, redirect, get_object_or_404
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 from django.contrib.auth import authenticate, login, logout, get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.tokens import default_token_generator
@@ -6,7 +14,7 @@ from django.contrib import messages
 from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Sum, Q, Count
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
 from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
@@ -15,7 +23,7 @@ import razorpay
 import json
 import random
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from types import SimpleNamespace
 from django.urls import reverse
 
@@ -23,16 +31,19 @@ from rest_framework.decorators import api_view, permission_classes, authenticati
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework import status
+from rest_framework import exceptions as drf_exceptions
 from django.core.exceptions import ValidationError
 
 from .models import Member, Pedi, MemberPedi, Payment, Loan, LoanPayment, Transaction, LoanTransaction, LoanApplication, LoanApplicationSettings, Notice
 from .forms import MemberForm, PediForm, LoanForm, PasswordResetRequestForm, SetPasswordForm, PasswordChangeForm, NoticeForm, ReactivateMemberForm
 from withdrawals.models import WithdrawalRequest, Withdrawal
 from .decorators import admin_required, member_required
-from .authentication import generate_jwt_token, decode_jwt_token
+from .authentication import generate_jwt_token, decode_jwt_token, validate_user_for_token
 from .utils import apply_search, apply_status_filter, apply_sorting, paginate_queryset
-from .utils_payment import get_payment_breakdown, complete_payment
+from .utils_payment import get_payment_breakdown, complete_payment, rupees_to_paise
 from .utils_loan_payment import get_loan_payment_breakdown, complete_loan_payment
+from .utils_gateway import GatewayError, mark_gateway_order_failed, settle_captured_order
+from .security import login_locked, note_login_failure, note_login_success, user_may_confirm_member_record
 from withdrawals.services import (
     can_member_withdraw,
     calculate_withdrawal_amount,
@@ -46,6 +57,8 @@ from pedi_loan_system.settings import RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET
 
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
+
+logger = logging.getLogger(__name__)
 
 available_fund = None
 
@@ -64,6 +77,12 @@ def calculate_available_balance():
                 return max(Decimal('0.00'), available_amount)
         except Exception:
             pass
+
+    try:
+        from opening_balance.services import calculate_system_available_balance
+        return calculate_system_available_balance()
+    except ImportError:
+        pass
 
     pedi_totals = Payment.aggregate_paid_totals()
     total_paid_pedi_collection = pedi_totals['total']
@@ -139,6 +158,9 @@ def login_view(request):
     if request.method == 'POST':
         username = request.POST['username']
         password = request.POST['password']
+        if login_locked(request, username):
+            messages.error(request, 'Too many login attempts. Try again in 15 minutes.')
+            return render(request, 'login.html')
         user = authenticate(request, username=username, password=password)
         if user:
             # Check if member is active
@@ -151,9 +173,11 @@ def login_view(request):
                 # If user doesn't have member profile, allow login (e.g., admin/staff)
                 pass
             
+            note_login_success(request, username)
             login(request, user)
             return redirect('dashboard')
         else:
+            note_login_failure(request, username)
             messages.error(request, 'Invalid credentials')
     return render(request, 'login.html')
 
@@ -167,8 +191,11 @@ def logout_view(request):
 def token_obtain_pair(request):
     username = request.data.get('username')
     password = request.data.get('password')
+    if login_locked(request, username):
+        return Response({'detail': 'Too many login attempts. Try again later.'}, status=status.HTTP_429_TOO_MANY_REQUESTS)
     user = authenticate(request, username=username, password=password)
     if user is None:
+        note_login_failure(request, username)
         return Response({'detail': 'Invalid credentials'}, status=status.HTTP_400_BAD_REQUEST)
 
     # Check if member is active
@@ -180,6 +207,7 @@ def token_obtain_pair(request):
         # If user doesn't have member profile, allow (e.g., admin/staff)
         pass
 
+    note_login_success(request, username)
     access_token = generate_jwt_token(user, token_type='access')
     refresh_token = generate_jwt_token(user, token_type='refresh')
     return Response({'access': access_token, 'refresh': refresh_token})
@@ -197,12 +225,28 @@ def token_refresh(request):
     except Exception as exc:
         return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
-    user = get_user_model().objects.filter(pk=payload.get('user_id'), is_active=True).first()
+    user = get_user_model().objects.filter(pk=payload.get('user_id')).first()
     if not user:
         return Response({'detail': 'User not found or inactive'}, status=status.HTTP_400_BAD_REQUEST)
 
+    try:
+        validate_user_for_token(user, payload)
+    except drf_exceptions.AuthenticationFailed as exc:
+        return Response({'detail': str(exc)}, status=status.HTTP_403_FORBIDDEN)
+
     access_token = generate_jwt_token(user, token_type='access')
     return Response({'access': access_token})
+
+
+def health_check(request):
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT 1')
+            cursor.fetchone()
+    except Exception:
+        logger.exception('Health check database failure')
+        return JsonResponse({'status': 'error', 'database': 'unavailable'}, status=503)
+    return JsonResponse({'status': 'ok', 'database': 'ok'})
 
 
 def password_reset_request(request):
@@ -283,7 +327,8 @@ def dashboard(request):
         defaults={
             'role': 'admin' if request.user.is_superuser else 'member',
             'phone': '',
-            'address': ''
+            'address': '',
+            'email': request.user.email or '',
         }
     )
     if created and request.user.is_superuser:
@@ -351,12 +396,18 @@ def admin_dashboard(request):
 
     # Get all members with their payment information
     all_members_payments = []
-    members = Member.objects.filter(role='member', is_active=True).select_related('user')
+    members = (
+        Member.objects.filter(role='member', is_active=True)
+        .select_related('user')
+        .prefetch_related('payments', 'loans')
+    )
     for member in members:
-        total_paid = member.total_paid
-        active_loans = member.loans.filter(status='Active')
-        total_loan_due = active_loans.aggregate(total=Sum('remaining_due'))['total'] or 0
-        last_payment = member.payments.filter(status='Paid', is_cancelled=False).order_by('-payment_date').first()
+        paid_payments = [p for p in member.payments.all() if p.status == 'Paid' and not p.is_cancelled]
+        total_paid = sum((p.get_collected_total() for p in paid_payments), Decimal('0.00'))
+        active_loans = [ln for ln in member.loans.all() if ln.status == 'Active']
+        total_loan_due = sum((ln.remaining_due or Decimal('0.00') for ln in active_loans), Decimal('0.00'))
+        paid_with_date = [p for p in paid_payments if p.payment_date is not None]
+        last_payment = max(paid_with_date, key=lambda p: p.payment_date) if paid_with_date else None
         
         all_members_payments.append({
             'member': member,
@@ -396,6 +447,13 @@ def admin_dashboard(request):
         ],
         'under_review_withdrawals': WithdrawalRequest.objects.filter(status='Approved').select_related('member__user')[:10],
     }
+
+    try:
+        from opening_balance.services import get_admin_fund_dashboard
+        context['opening_summary'] = get_admin_fund_dashboard()
+    except ImportError:
+        context['opening_summary'] = None
+
     return render(request, 'admin_dashboard.html', context)
 
 @login_required
@@ -412,6 +470,13 @@ def member_dashboard(request):
     has_pending = has_pending_withdrawal(member)
     has_open = has_open_withdrawal_request(member)
 
+    opening_financial = None
+    try:
+        from opening_balance.services import get_member_financial_summary
+        opening_financial = get_member_financial_summary(member)
+    except ImportError:
+        pass
+
     context = {
         'member': member,
         'total_paid': total_paid,
@@ -424,6 +489,7 @@ def member_dashboard(request):
         'has_pending_withdrawal': has_pending,
         'has_open_withdrawal': has_open,
         'withdrawal_snapshot': withdrawal_snapshot,
+        'opening_financial': opening_financial,
     }
 
     return render(request, 'member_dashboard.html', context)
@@ -601,40 +667,49 @@ def assign_members(request, pedi_id):
     existing_memberships = {mp.member_id: mp for mp in MemberPedi.objects.filter(pedi=pedi)}
 
     if request.method == 'POST':
-        selected_members = set(map(int, request.POST.getlist('members')))
-
-        for member_id in selected_members:
-            member = Member.objects.get(pk=member_id)
-            member_pedi = existing_memberships.get(member_id)
-            if member_pedi and member_pedi.status in ('Exited', 'Completed', 'Defaulted'):
-                messages.warning(
-                    request,
-                    f'{member.user.get_full_name()} cannot rejoin a closed pedi ({pedi.name}). '
-                    'Assign them only to a new pedi.',
-                )
+        selected_ids = []
+        for raw_id in request.POST.getlist('members'):
+            try:
+                selected_ids.append(int(raw_id))
+            except (TypeError, ValueError):
                 continue
-            if not member_pedi:
-                member_pedi = MemberPedi.objects.create(
-                    member=member,
-                    pedi=pedi,
-                    membership_start_date=timezone.now().date(),
-                    status='Active',
-                )
-            elif member_pedi.status != 'Active':
-                member_pedi.status = 'Active'
-                member_pedi.membership_start_date = timezone.now().date()
-                member_pedi.exit_date = None
-                member_pedi.member_exit_requested_at = None
-                member_pedi.member_exit_request_reason = ''
-                member_pedi.save()
-            if member_pedi.status == 'Active':
-                generate_member_payments(
-                    member=member,
-                    pedi=pedi,
-                    start_month=member_pedi.membership_start_date.month,
-                    start_year=member_pedi.membership_start_date.year,
-                    membership_end_date=member_pedi.membership_end_date,
-                )
+
+        with transaction.atomic():
+            valid_members = {
+                m.pk: m
+                for m in Member.objects.filter(pk__in=selected_ids, role='member', is_active=True).select_related('user')
+            }
+            for member_id, member in valid_members.items():
+                member_pedi = existing_memberships.get(member_id)
+                if member_pedi and member_pedi.status in ('Exited', 'Completed', 'Defaulted'):
+                    messages.warning(
+                        request,
+                        f'{member.user.get_full_name()} cannot rejoin a closed pedi ({pedi.name}). '
+                        'Assign them only to a new pedi.',
+                    )
+                    continue
+                if not member_pedi:
+                    member_pedi = MemberPedi.objects.create(
+                        member=member,
+                        pedi=pedi,
+                        membership_start_date=timezone.now().date(),
+                        status='Active',
+                    )
+                elif member_pedi.status != 'Active':
+                    member_pedi.status = 'Active'
+                    member_pedi.membership_start_date = timezone.now().date()
+                    member_pedi.exit_date = None
+                    member_pedi.member_exit_requested_at = None
+                    member_pedi.member_exit_request_reason = ''
+                    member_pedi.save()
+                if member_pedi.status == 'Active':
+                    generate_member_payments(
+                        member=member,
+                        pedi=pedi,
+                        start_month=member_pedi.membership_start_date.month,
+                        start_year=member_pedi.membership_start_date.year,
+                        membership_end_date=member_pedi.membership_end_date,
+                    )
 
         messages.success(request, 'Members assigned successfully')
         return redirect('pedi_list')
@@ -697,6 +772,7 @@ def pedi_member_exit(request, pedi_id, member_id):
 
 @login_required
 @admin_required
+@require_POST
 def reject_member_exit_request(request, pedi_id, member_id):
     pedi = get_object_or_404(Pedi, pk=pedi_id)
     member = get_object_or_404(Member, pk=member_id)
@@ -1229,7 +1305,7 @@ def loan_pay_online(request, loan_id):
             messages.error(request, f'EMI amount cannot exceed remaining due ({remaining}).')
             return redirect('loan_pay_online', loan_id=loan.id)
 
-        order_amount = int(breakdown['final_payable'] * 100)
+        order_amount = rupees_to_paise(breakdown['final_payable'])
         try:
             razorpay_order = client.order.create({
                 'amount': order_amount,
@@ -1279,71 +1355,64 @@ def loan_pay_online(request, loan_id):
 
 @login_required
 def loan_payment_online_success(request):
-    if request.method == 'POST':
-        razorpay_payment_id = request.POST.get('razorpay_payment_id')
-        razorpay_order_id = request.POST.get('razorpay_order_id')
-        razorpay_signature = request.POST.get('razorpay_signature')
-
-        if not all([razorpay_payment_id, razorpay_order_id, razorpay_signature]):
-            messages.error(request, 'Payment verification failed: missing payment details.')
-            return redirect('member_loans')
-
-        params_dict = {
-            'razorpay_order_id': razorpay_order_id,
-            'razorpay_payment_id': razorpay_payment_id,
-            'razorpay_signature': razorpay_signature,
-        }
-
-        try:
-            client.utility.verify_payment_signature(params_dict)
-        except Exception:
-            messages.error(request, 'Payment verification failed: invalid signature.')
-            return redirect('member_loans')
-
-        try:
-            with transaction.atomic():
-                loan_trans = LoanTransaction.objects.select_for_update().get(razorpay_order_id=razorpay_order_id)
-                if hasattr(request.user, 'member_profile'):
-                    if loan_trans.loan.member_id != request.user.member_profile.id:
-                        messages.error(request, 'Payment verification failed: unauthorized.')
-                        return redirect('member_loans')
-
-                if loan_trans.status == 'Success':
-                    messages.success(request, 'Loan payment already recorded successfully.')
-                    return redirect('member_loans')
-
-                loan_trans.razorpay_payment_id = razorpay_payment_id
-                loan_trans.razorpay_signature = razorpay_signature
-                loan_trans.status = 'Success'
-                loan_trans.save(update_fields=['razorpay_payment_id', 'razorpay_signature', 'status'])
-
-                base_amount = loan_trans.base_amount or Decimal('0.00')
-                expected = (base_amount + loan_trans.penalty_amount).quantize(Decimal('0.01'))
-                if loan_trans.amount != expected:
-                    raise ValueError('Transaction amount does not match expected payable total.')
-
-                payment, error = complete_loan_payment(
-                    loan_trans.loan,
-                    base_amount,
-                    payment_method='Online',
-                    transaction_id=razorpay_payment_id,
-                )
-                if error:
-                    raise ValueError(error)
-
-            messages.success(
-                request,
-                f'Loan payment successful! Total paid: ₹{payment.get_total_collected()} '
-                f'(EMI ₹{payment.get_base_collected()} + penalty ₹{payment.get_penalty_collected()}).',
-            )
-            return redirect('member_loans')
-        except LoanTransaction.DoesNotExist:
-            messages.error(request, 'Payment verification failed: transaction not found.')
-        except ValueError as exc:
-            messages.error(request, f'Payment verification failed: {exc}')
-        except Exception:
-            messages.error(request, 'Payment verification failed. Contact support if amount was deducted.')
+    if request.method != 'POST':
         return redirect('member_loans')
+
+    razorpay_payment_id = request.POST.get('razorpay_payment_id')
+    razorpay_order_id = request.POST.get('razorpay_order_id')
+    razorpay_signature = request.POST.get('razorpay_signature')
+
+    if not all([razorpay_payment_id, razorpay_order_id, razorpay_signature]):
+        messages.error(request, 'Payment verification failed: missing payment details.')
+        return redirect('member_loans')
+
+    params_dict = {
+        'razorpay_order_id': razorpay_order_id,
+        'razorpay_payment_id': razorpay_payment_id,
+        'razorpay_signature': razorpay_signature,
+    }
+
+    try:
+        client.utility.verify_payment_signature(params_dict)
+    except Exception:
+        logger.warning('Invalid Razorpay signature on loan callback for order %s', razorpay_order_id)
+        messages.error(request, 'Payment verification failed: invalid signature.')
+        return redirect('member_loans')
+
+    loan_trans = LoanTransaction.objects.select_related('loan').filter(razorpay_order_id=razorpay_order_id).first()
+    if loan_trans is None:
+        messages.error(request, 'Payment verification failed: transaction not found.')
+        return redirect('member_loans')
+
+    if not user_may_confirm_member_record(request.user, loan_trans.loan.member_id):
+        messages.error(request, 'Payment verification failed: unauthorized.')
+        return redirect('member_loans')
+
+    already_settled = loan_trans.status == 'Success'
+    try:
+        payment = settle_captured_order(
+            razorpay_order_id,
+            razorpay_payment_id,
+            signature=razorpay_signature,
+        )
+    except GatewayError as exc:
+        messages.error(request, f'Payment verification failed: {exc}')
+        return redirect('member_loans')
+    except Exception:
+        logger.exception('Unexpected error settling loan order %s', razorpay_order_id)
+        messages.error(request, 'Payment verification failed. Contact support if amount was deducted.')
+        return redirect('member_loans')
+
+    if already_settled:
+        messages.success(request, 'Loan payment already recorded successfully.')
+    elif payment is not None:
+        messages.success(
+            request,
+            f'Loan payment successful! Total paid: ₹{payment.get_total_collected()} '
+            f'(EMI ₹{payment.get_base_collected()} + penalty ₹{payment.get_penalty_collected()}).',
+        )
+    else:
+        messages.success(request, 'Loan payment recorded successfully.')
     return redirect('member_loans')
 
 @login_required
@@ -1393,7 +1462,7 @@ def admin_loan_payments(request):
 @login_required
 @member_required
 def make_payment(request, payment_id):
-    payment = get_object_or_404(Payment, pk=payment_id, member=request.user.member_profile)
+    payment = get_object_or_404(Payment, pk=payment_id, member=request.user.member_profile, is_cancelled=False)
     if payment.status == 'Paid':
         messages.warning(request, 'This payment is already completed')
         return redirect('member_payments')
@@ -1402,20 +1471,25 @@ def make_payment(request, payment_id):
         # Create Razorpay Order (amount in paise)
         penalty_amount = payment.calculate_penalty()
         total_payable = (payment.amount + penalty_amount).quantize(Decimal('0.01'))
-        order_amount = int(total_payable * 100)  # convert to paise (integer)
+        order_amount = rupees_to_paise(total_payable)
         order_currency = 'INR'
-        razorpay_order = client.order.create({
-            'amount': order_amount,
-            'currency': order_currency,
-            'payment_capture': '1',
-            'notes': {
-                'payment_id': payment.id,
-                'member_id': payment.member.id,
-                'penalty_amount': str(penalty_amount),
-                'base_amount': str(payment.amount),
-                'total_payable': str(total_payable),
-            }
-        })
+        try:
+            razorpay_order = client.order.create({
+                'amount': order_amount,
+                'currency': order_currency,
+                'payment_capture': '1',
+                'notes': {
+                    'payment_id': payment.id,
+                    'member_id': payment.member.id,
+                    'penalty_amount': str(penalty_amount),
+                    'base_amount': str(payment.amount),
+                    'total_payable': str(total_payable),
+                }
+            })
+        except Exception as exc:
+            logger.exception('Razorpay order creation failed for payment %s', payment.id)
+            messages.error(request, f'Payment gateway error: {exc}')
+            return redirect('member_payments')
 
 
         # Save transaction
@@ -1462,72 +1536,110 @@ def make_payment(request, payment_id):
 
 @login_required
 def payment_success(request):
-    if request.method == 'POST':
-        razorpay_payment_id = request.POST.get('razorpay_payment_id')
-        razorpay_order_id = request.POST.get('razorpay_order_id')
-        razorpay_signature = request.POST.get('razorpay_signature')
+    if request.method != 'POST':
+        return redirect('member_dashboard')
 
-        if not all([razorpay_payment_id, razorpay_order_id, razorpay_signature]):
-            messages.error(request, 'Payment verification failed: missing payment details.')
-            return redirect('member_payments')
+    razorpay_payment_id = request.POST.get('razorpay_payment_id')
+    razorpay_order_id = request.POST.get('razorpay_order_id')
+    razorpay_signature = request.POST.get('razorpay_signature')
 
-        params_dict = {
-            'razorpay_order_id': razorpay_order_id,
-            'razorpay_payment_id': razorpay_payment_id,
-            'razorpay_signature': razorpay_signature,
-        }
-
-        try:
-            client.utility.verify_payment_signature(params_dict)
-        except Exception:
-            messages.error(request, 'Payment verification failed: invalid signature.')
-            return redirect('member_payments')
-
-        try:
-            with transaction.atomic():
-                txn = Transaction.objects.select_for_update().get(razorpay_order_id=razorpay_order_id)
-                if not hasattr(request.user, 'member_profile') or txn.member_id != request.user.member_profile.id:
-                    messages.error(request, 'Payment verification failed: unauthorized transaction.')
-                    return redirect('member_payments')
-
-                payment = txn.payment
-                if not payment:
-                    messages.error(request, 'Payment verification failed: payment record not found.')
-                    return redirect('member_payments')
-
-                if txn.status == 'Success' and payment.status == 'Paid':
-                    messages.success(request, 'Payment already recorded successfully.')
-                    return redirect('member_payments')
-
-                txn.razorpay_payment_id = razorpay_payment_id
-                txn.razorpay_signature = razorpay_signature
-                txn.status = 'Success'
-                txn.save(update_fields=['razorpay_payment_id', 'razorpay_signature', 'status'])
-
-                if payment.status != 'Paid':
-                    expected_total = (payment.amount + payment.calculate_penalty()).quantize(Decimal('0.01'))
-                    if txn.amount != expected_total:
-                        raise ValueError('Paid amount does not match expected payable total.')
-
-                    complete_payment(
-                        payment,
-                        payment_method='Online',
-                        transaction_id=razorpay_payment_id,
-                        razorpay_order_id=razorpay_order_id,
-                        razorpay_payment_id=razorpay_payment_id,
-                    )
-
-            messages.success(request, 'Payment successful!')
-            return redirect('member_payments')
-        except Transaction.DoesNotExist:
-            messages.error(request, 'Payment verification failed: transaction not found.')
-        except ValueError as exc:
-            messages.error(request, f'Payment verification failed: {exc}')
-        except Exception:
-            messages.error(request, 'Payment verification failed. Please contact support if amount was deducted.')
+    if not all([razorpay_payment_id, razorpay_order_id, razorpay_signature]):
+        messages.error(request, 'Payment verification failed: missing payment details.')
         return redirect('member_payments')
 
-    return redirect('member_dashboard')
+    params_dict = {
+        'razorpay_order_id': razorpay_order_id,
+        'razorpay_payment_id': razorpay_payment_id,
+        'razorpay_signature': razorpay_signature,
+    }
+
+    try:
+        client.utility.verify_payment_signature(params_dict)
+    except Exception:
+        logger.warning('Invalid Razorpay signature on pedi callback for order %s', razorpay_order_id)
+        messages.error(request, 'Payment verification failed: invalid signature.')
+        return redirect('member_payments')
+
+    txn = Transaction.objects.select_related('payment').filter(razorpay_order_id=razorpay_order_id).first()
+    if txn is None:
+        messages.error(request, 'Payment verification failed: transaction not found.')
+        return redirect('member_payments')
+
+    if not user_may_confirm_member_record(request.user, txn.member_id):
+        messages.error(request, 'Payment verification failed: unauthorized transaction.')
+        return redirect('member_payments')
+
+    already_settled = txn.status == 'Success' and txn.payment is not None and txn.payment.status == 'Paid'
+    try:
+        settle_captured_order(
+            razorpay_order_id,
+            razorpay_payment_id,
+            signature=razorpay_signature,
+        )
+    except GatewayError as exc:
+        messages.error(request, f'Payment verification failed: {exc}')
+        return redirect('member_payments')
+    except Exception:
+        logger.exception('Unexpected error settling pedi order %s', razorpay_order_id)
+        messages.error(request, 'Payment verification failed. Please contact support if amount was deducted.')
+        return redirect('member_payments')
+
+    if already_settled:
+        messages.success(request, 'Payment already recorded successfully.')
+    else:
+        messages.success(request, 'Payment successful!')
+    return redirect('member_payments')
+
+
+@csrf_exempt
+@require_POST
+def razorpay_webhook(request):
+    webhook_secret = getattr(settings, 'RAZORPAY_WEBHOOK_SECRET', '') or ''
+    if not webhook_secret:
+        logger.warning('Razorpay webhook received but RAZORPAY_WEBHOOK_SECRET is not configured.')
+        return JsonResponse({'detail': 'Webhook secret not configured'}, status=503)
+
+    signature = request.META.get('HTTP_X_RAZORPAY_SIGNATURE', '')
+    if not signature:
+        return JsonResponse({'detail': 'Missing signature'}, status=400)
+
+    expected = hmac.new(
+        webhook_secret.encode('utf-8'),
+        request.body,
+        hashlib.sha256,
+    ).hexdigest()
+    if not hmac.compare_digest(expected, signature):
+        logger.warning('Invalid Razorpay webhook signature.')
+        return JsonResponse({'detail': 'Invalid signature'}, status=400)
+
+    try:
+        payload = json.loads(request.body.decode('utf-8'))
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({'detail': 'Invalid JSON payload'}, status=400)
+
+    event = payload.get('event')
+    payment_entity = payload.get('payload', {}).get('payment', {}).get('entity', {}) or {}
+    order_entity = payload.get('payload', {}).get('order', {}).get('entity', {}) or {}
+
+    if event in ('payment.captured', 'order.paid'):
+        order_id = payment_entity.get('order_id') or order_entity.get('id')
+        payment_id = payment_entity.get('id')
+        amount_paise = payment_entity.get('amount')
+        if amount_paise is None:
+            amount_paise = order_entity.get('amount_paid')
+        try:
+            settle_captured_order(order_id, payment_id, amount_paise=amount_paise)
+        except GatewayError as exc:
+            logger.warning('Razorpay webhook rejected order %s: %s', order_id, exc)
+            return JsonResponse({'status': 'rejected', 'detail': str(exc)}, status=400)
+        return JsonResponse({'status': 'ok'})
+
+    if event == 'payment.failed':
+        order_id = payment_entity.get('order_id') or order_entity.get('id')
+        mark_gateway_order_failed(order_id)
+        return JsonResponse({'status': 'ok'})
+
+    return JsonResponse({'status': 'ignored', 'event': event})
 
 # ---------------------- Reports & Export ----------------------
 @login_required
@@ -1544,7 +1656,7 @@ def export_members_excel(request):
     ws.title = "Members"
     headers = ['Name', 'Username', 'Phone', 'Address', 'Joined Date', 'Total Paid']
     ws.append(headers)
-    members = Member.objects.filter(role='member')
+    members = Member.objects.filter(role='member').select_related('user').prefetch_related('payments')
     for member in members:
         ws.append([
             member.user.get_full_name(),
@@ -1571,7 +1683,7 @@ def export_payments_excel(request):
         'Due Date', 'Grace Days', 'Status', 'Payment Date', 'Method', 'Transaction ID',
     ]
     ws.append(headers)
-    payments = Payment.objects.select_related('member', 'pedi').all()
+    payments = Payment.objects.select_related('member__user', 'pedi').all()
     for payment in payments:
         ws.append([
             payment.member.user.get_full_name(),
@@ -1602,7 +1714,7 @@ def export_loans_excel(request):
     ws.title = "Loans"
     headers = ['Member', 'Amount', 'Interest Rate', 'Total Payable', 'Paid Amount', 'Remaining Due', 'Status']
     ws.append(headers)
-    loans = Loan.objects.select_related('member').all()
+    loans = Loan.objects.select_related('member__user').all()
     for loan in loans:
         ws.append([
             loan.member.user.get_full_name(),
@@ -1647,7 +1759,11 @@ def apply_loan(request):
         return redirect('member_dashboard')
 
     if request.method == 'POST':
-        amount = Decimal(request.POST.get('amount', 0))
+        try:
+            amount = Decimal(str(request.POST.get('amount', '0')).strip())
+        except (InvalidOperation, TypeError, ValueError):
+            messages.error(request, 'Please enter a valid amount.')
+            return render(request, 'apply_loan.html', {'settings': settings})
         purpose = request.POST.get('purpose', '')
         if amount <= 0:
             messages.error(request, 'Please enter a valid amount.')
@@ -1706,43 +1822,62 @@ def approve_loan_application(request, pk):
         return redirect('admin_loan_applications')
 
     if request.method == 'POST':
-        interest_rate = Decimal(request.POST.get('interest_rate', settings.default_interest_rate))
-        due_date = request.POST.get('due_date')
-        if not due_date:
+        try:
+            interest_rate = Decimal(str(request.POST.get('interest_rate', settings.default_interest_rate)).strip())
+        except (InvalidOperation, TypeError, ValueError):
+            messages.error(request, 'Please enter a valid interest rate.')
+            return redirect('approve_loan_application', pk=application.pk)
+
+        due_date_raw = request.POST.get('due_date')
+        if not due_date_raw:
             due_date = (timezone.now().date() + relativedelta(months=settings.default_loan_duration_months))
         else:
             from datetime import datetime
-            due_date = datetime.strptime(due_date, '%Y-%m-%d').date()
+            try:
+                due_date = datetime.strptime(due_date_raw, '%Y-%m-%d').date()
+            except ValueError:
+                messages.error(request, 'Please enter a valid due date.')
+                return redirect('approve_loan_application', pk=application.pk)
 
-        fund = calculate_available_balance()
-        if application.requested_amount > fund:
-            messages.error(request, f'Cannot approve: insufficient available fund (Available: ₹{fund}).')
-            return redirect('admin_loan_applications')
+        with transaction.atomic():
+            locked_app = LoanApplication.objects.select_for_update().select_related('member').get(pk=application.pk)
+            if locked_app.status != 'Pending':
+                messages.warning(request, 'This application is no longer pending.')
+                return redirect('admin_loan_applications')
 
-        # Create actual Loan with penalty settings preserved from current loan settings
-        loan = Loan.objects.create(
-            member=application.member,
-            amount=application.requested_amount,
-            interest_rate=interest_rate,
-            due_date=due_date,
-            penalty_enabled=settings.penalty_enabled,
-            grace_days=settings.grace_days,
-            enable_late_fee_per_day=settings.enable_late_fee_per_day,
-            late_fee_per_day=settings.late_fee_per_day,
-            enable_fixed_penalty=settings.enable_fixed_penalty,
-            fixed_penalty_amount=settings.fixed_penalty_amount,
-            enable_percentage_penalty=settings.enable_percentage_penalty,
-            percentage_penalty_rate=settings.percentage_penalty_rate,
-            status='Active'
-        )
-        # Update application and link to the created loan
-        application.loan = loan
-        application.status = 'Approved'
-        application.approved_date = timezone.now()
-        application.approved_interest_rate = interest_rate
-        application.approved_due_date = due_date
-        application.admin_remarks = request.POST.get('remarks', '')
-        application.save()
+            if Loan.objects.filter(member=locked_app.member, status='Active').exists():
+                messages.error(request, 'This member already has an active loan.')
+                return redirect('admin_loan_applications')
+
+            fund = calculate_available_balance()
+            if locked_app.requested_amount > fund:
+                messages.error(request, f'Cannot approve: insufficient available fund (Available: ₹{fund}).')
+                return redirect('admin_loan_applications')
+
+            # Create actual Loan with penalty settings preserved from current loan settings
+            loan = Loan.objects.create(
+                member=locked_app.member,
+                amount=locked_app.requested_amount,
+                interest_rate=interest_rate,
+                due_date=due_date,
+                penalty_enabled=settings.penalty_enabled,
+                grace_days=settings.grace_days,
+                enable_late_fee_per_day=settings.enable_late_fee_per_day,
+                late_fee_per_day=settings.late_fee_per_day,
+                enable_fixed_penalty=settings.enable_fixed_penalty,
+                fixed_penalty_amount=settings.fixed_penalty_amount,
+                enable_percentage_penalty=settings.enable_percentage_penalty,
+                percentage_penalty_rate=settings.percentage_penalty_rate,
+                status='Active'
+            )
+            # Update application and link to the created loan
+            locked_app.loan = loan
+            locked_app.status = 'Approved'
+            locked_app.approved_date = timezone.now()
+            locked_app.approved_interest_rate = interest_rate
+            locked_app.approved_due_date = due_date
+            locked_app.admin_remarks = request.POST.get('remarks', '')
+            locked_app.save()
 
         messages.success(request, f'Loan application approved. Loan #{loan.id} created.')
         return redirect('admin_loan_applications')
@@ -1758,6 +1893,7 @@ def approve_loan_application(request, pk):
 
 @login_required
 @admin_required
+@require_POST
 def reject_loan_application(request, pk):
     application = get_object_or_404(LoanApplication, pk=pk)
     if application.status != 'Pending':
@@ -1791,30 +1927,33 @@ def admin_loan_settings(request):
         duration = request.POST.get('default_loan_duration_months')
         if start_date and end_date and interest_rate and duration:
             from datetime import datetime
-            LoanApplicationSettings.objects.filter(is_active=True).update(is_active=False)
-
-            new_settings = LoanApplicationSettings(
-                start_date=datetime.strptime(start_date, '%Y-%m-%d').date(),
-                end_date=datetime.strptime(end_date, '%Y-%m-%d').date(),
-                default_interest_rate=Decimal(interest_rate),
-                default_loan_duration_months=int(duration),
-                penalty_enabled='penalty_enabled' in request.POST,
-                grace_days=int(request.POST.get('grace_days') or 0),
-                enable_late_fee_per_day='enable_late_fee_per_day' in request.POST,
-                late_fee_per_day=Decimal(request.POST.get('late_fee_per_day') or 0),
-                enable_fixed_penalty='enable_fixed_penalty' in request.POST,
-                fixed_penalty_amount=Decimal(request.POST.get('fixed_penalty_amount') or 0),
-                enable_percentage_penalty='enable_percentage_penalty' in request.POST,
-                percentage_penalty_rate=Decimal(request.POST.get('percentage_penalty_rate') or 0),
-                is_active=True,
-            )
             try:
-                new_settings.full_clean()
-                new_settings.save()
+                new_settings = LoanApplicationSettings(
+                    start_date=datetime.strptime(start_date, '%Y-%m-%d').date(),
+                    end_date=datetime.strptime(end_date, '%Y-%m-%d').date(),
+                    default_interest_rate=Decimal(interest_rate),
+                    default_loan_duration_months=int(duration),
+                    penalty_enabled='penalty_enabled' in request.POST,
+                    grace_days=int(request.POST.get('grace_days') or 0),
+                    enable_late_fee_per_day='enable_late_fee_per_day' in request.POST,
+                    late_fee_per_day=Decimal(request.POST.get('late_fee_per_day') or 0),
+                    enable_fixed_penalty='enable_fixed_penalty' in request.POST,
+                    fixed_penalty_amount=Decimal(request.POST.get('fixed_penalty_amount') or 0),
+                    enable_percentage_penalty='enable_percentage_penalty' in request.POST,
+                    percentage_penalty_rate=Decimal(request.POST.get('percentage_penalty_rate') or 0),
+                    is_active=True,
+                )
+                with transaction.atomic():
+                    new_settings.full_clean()
+                    LoanApplicationSettings.objects.filter(is_active=True).update(is_active=False)
+                    new_settings.save()
                 messages.success(request, 'Loan application settings saved as a new active version.')
             except ValidationError as exc:
                 error_message = exc.messages[0] if exc.messages else 'Please fix the penalty settings.'
                 messages.error(request, error_message)
+                return redirect('admin_loan_settings')
+            except (ValueError, InvalidOperation):
+                messages.error(request, 'Please enter valid numeric and date values.')
                 return redirect('admin_loan_settings')
             return redirect('admin_loan_settings')
         else:

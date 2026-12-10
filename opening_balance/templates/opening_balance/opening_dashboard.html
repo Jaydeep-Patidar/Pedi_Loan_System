@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+{% block title %}Opening Balance Migration — Pedi Finance{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Opening Balance Migration</h1>
+        <p class="page-subtitle">Initial software cutover position — system cash pool remains active for loans and withdrawals.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'create_system_opening_balance' %}" class="btn btn-primary btn-sm"><i class="fas fa-vault me-1"></i> System Cash</a>
+        <a href="{% url 'create_member_opening_balance' %}" class="btn btn-success btn-sm"><i class="fas fa-user-plus me-1"></i> Member Balance</a>
+        <a href="{% url 'import_opening_balances' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-file-import me-1"></i> Import</a>
+        <a href="{% url 'opening_history' %}" class="btn btn-outline-dark btn-sm"><i class="fas fa-clock-rotate-left me-1"></i> Audit Log</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-lg-3">
+        <div class="kpi-card border-primary border-opacity-25">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Available Balance</div>
+                    <div class="kpi-value text-primary">{{ breakdown.available_balance|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-cyan"><i class="fas fa-wallet"></i></span>
+            </div>
+            <div class="kpi-meta">Live system cash pool</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">System Opening Cash</div>
+                    <div class="kpi-value">{{ summary.system_opening_amount|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-blue"><i class="fas fa-sack-dollar"></i></span>
+            </div>
+            <div class="kpi-meta">{% if summary.system_opening %}{{ summary.system_opening.opening_date|date:"d M Y" }}{% else %}Not set{% endif %}</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Member Opening Totals</div>
+                    <div class="kpi-value text-success">{{ summary.total_member_opening_balances|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-emerald"><i class="fas fa-users"></i></span>
+            </div>
+            <div class="kpi-meta">{{ summary.member_count }} migrated member(s) &middot; <a href="{% url 'member_opening_balance_list' %}" class="text-decoration-none">View list &rarr;</a></div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">System Reserve / Profit</div>
+                    <div class="kpi-value">{{ summary.system_reserve|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-slate"><i class="fas fa-shield"></i></span>
+            </div>
+            <div class="kpi-meta">Not member-withdrawable</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-4">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Fine Collected (Software)</div>
+                    <div class="kpi-value">{{ summary.total_fine_collected|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-amber"><i class="fas fa-gavel"></i></span>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-4">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Loan Principal Out (Active)</div>
+                    <div class="kpi-value text-danger">{{ summary.total_loan_distributed|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-rose"><i class="fas fa-hand-holding-dollar"></i></span>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-4">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Withdrawals (Software)</div>
+                    <div class="kpi-value">{{ summary.total_withdrawals|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-indigo"><i class="fas fa-money-bill-transfer"></i></span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5>Cash Pool Breakdown</h5>
+                <a href="{% url 'opening_balance_list' %}" class="btn btn-sm btn-outline-secondary">System Records</a>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-modern">
+                    <tbody>
+                        <tr><td>+ System opening (active fund)</td><td class="text-end amount">{{ breakdown.system_opening|currency }}</td></tr>
+                        <tr class="text-muted small"><td class="ps-4">Member opening allocation</td><td class="text-end amount">{{ breakdown.total_member_opening_balances|currency }}</td></tr>
+                        <tr class="table-light"><td><strong>System reserve</strong></td><td class="text-end amount fw-bold">{{ breakdown.system_reserve|currency }}</td></tr>
+                        <tr><td>+ Pedi contributions (software)</td><td class="text-end amount">{{ breakdown.pedi_contribution|currency }}</td></tr>
+                        <tr><td>+ Fine collections (software)</td><td class="text-end amount">{{ breakdown.pedi_fine|currency }}</td></tr>
+                        <tr><td>+ Loan repayments (software)</td><td class="text-end amount">{{ breakdown.loan_repayments|currency }}</td></tr>
+                        <tr><td>+ Loan interest earnings</td><td class="text-end amount">{{ breakdown.loan_interest_earnings|currency }}</td></tr>
+                        <tr><td class="text-danger">− Withdrawals completed</td><td class="text-end amount text-danger">−{{ breakdown.withdrawals|currency }}</td></tr>
+                        <tr><td class="text-danger">− Active loan principal distributed</td><td class="text-end amount text-danger">−{{ breakdown.loan_distributions|currency }}</td></tr>
+                        <tr class="table-primary fw-bold"><td>= Available balance</td><td class="text-end amount fs-6">{{ breakdown.available_balance|currency }}</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5>Recent Audit Activity</h5>
+                <a href="{% url 'opening_history' %}" class="btn btn-sm btn-outline-secondary">View All</a>
+            </div>
+            <div class="card-body p-0 table-responsive">
+                <table class="table table-modern">
+                    <tbody>
+                        {% for log in recent_audit %}
+                        <tr>
+                            <td class="text-nowrap small text-muted">{{ log.performed_at|date:"d M Y H:i" }}</td>
+                            <td><span class="badge-soft badge-soft-secondary">{{ log.get_action_display }}</span></td>
+                            <td class="fw-medium">{{ log.performed_by.username }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="text-muted p-4 text-center">No audit entries.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="alert alert-light border small mb-0">
+    <strong>Withdrawal rule:</strong> Withdrawable = opening net balance + software contributions − software withdrawals (contribution-only).
+</div>
+{% endblock %}

@@ -1,27 +1,36 @@
 {% extends 'base.html' %}
 {% load custom_filters %}
+{% block title %}{{ selected_pedi.name }} Ledger — Pedi Finance{% endblock %}
 {% block content %}
-<div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <h4 class="mb-0">{{ selected_pedi.name }} Payment History</h4>
-        <a href="{% url 'pedi_payment_history_menu' %}" class="btn btn-secondary btn-sm">Back to Pedi Payment History</a>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{{ selected_pedi.name }} — Payment Ledger</h1>
+        <p class="page-subtitle">All recorded and pending installments for this committee.</p>
     </div>
+    <a href="{% url 'pedi_payment_history_menu' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left me-1"></i> All Pedis</a>
+</div>
+
+<div class="card">
     <div class="card-body">
-        <form method="get" class="mb-3 d-flex gap-2">
-            <input type="search" name="q" value="{{ search_term|default:'' }}" class="form-control form-control-sm" placeholder="Search member or transaction" />
-            <button type="submit" class="btn btn-primary btn-sm">Search</button>
+        <form method="get" class="row g-2 mb-3">
+            <div class="col-md-5">
+                <input type="search" name="q" value="{{ search_term|default:'' }}" class="form-control" placeholder="Search member or transaction ID..." />
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">Search</button>
+            </div>
         </form>
         <div class="table-responsive">
-            <table class="table table-bordered table-striped table-sm">
-                <thead class="table-light">
+            <table class="table table-modern">
+                <thead>
                     <tr>
                         <th>Member</th>
-                        <th>Month/Year</th>
-                        <th>Base Amount</th>
-                        <th>Penalty Paid</th>
-                        <th>Total Paid</th>
+                        <th>Period</th>
+                        <th class="text-end">Base</th>
+                        <th class="text-end">Penalty</th>
+                        <th class="text-end">Total</th>
                         <th>Due Date</th>
-                        <th>Grace Days</th>
+                        <th>Grace</th>
                         <th>Status</th>
                         <th>Paid On</th>
                         <th>Method</th>
@@ -30,24 +39,24 @@
                 </thead>
                 <tbody>
                     {% for payment in payments %}
-                    <tr class="{% if payment.status == 'Paid' %}table-success{% elif payment.get_effective_overdue_status == 'Overdue' %}table-danger{% endif %}">
-                        <td>{{ payment.member.user.get_full_name }}</td>
+                    <tr>
+                        <td class="fw-medium">{{ payment.member.user.get_full_name|default:payment.member.user.username }}</td>
                         <td>{{ payment.month }}/{{ payment.year }}</td>
-                        <td>
+                        <td class="text-end amount">
                             {% if payment.status == 'Paid' %}
                                 {{ payment.base_amount_paid|default:payment.amount|currency }}
                             {% else %}
                                 {{ payment.amount|currency }}
                             {% endif %}
                         </td>
-                        <td>
+                        <td class="text-end amount">
                             {% if payment.status == 'Paid' %}
                                 {{ payment.penalty_paid|currency }}
                             {% else %}
                                 {{ payment.calculate_penalty|currency }}
                             {% endif %}
                         </td>
-                        <td class="fw-semibold">
+                        <td class="text-end amount fw-semibold">
                             {% if payment.status == 'Paid' %}
                                 {{ payment.get_collected_total|currency }}
                             {% else %}
@@ -55,22 +64,22 @@
                             {% endif %}
                         </td>
                         <td>{{ payment.get_due_date|date:"d M Y" }}</td>
-                        <td>{{ payment.get_display_grace_days }}</td>
+                        <td>{{ payment.get_display_grace_days }} d</td>
                         <td>
                             {% if payment.status == 'Paid' %}
-                                <span class="badge bg-success">Paid</span>
+                                <span class="badge-soft badge-soft-success">Paid</span>
                             {% else %}
                                 {% with eff=payment.get_effective_overdue_status %}
-                                    <span class="badge {% if eff == 'Overdue' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ eff }}</span>
+                                    <span class="badge-soft {% if eff == 'Overdue' %}badge-soft-danger{% else %}badge-soft-warning{% endif %}">{{ eff }}</span>
                                 {% endwith %}
                             {% endif %}
                         </td>
-                        <td>{% if payment.payment_date %}{{ payment.payment_date|date:"d M Y H:i" }}{% else %}-{% endif %}</td>
-                        <td>{{ payment.payment_method|default:"-" }}</td>
-                        <td>{{ payment.transaction_id|default:"-" }}</td>
+                        <td>{% if payment.payment_date %}{{ payment.payment_date|date:"d M Y H:i" }}{% else %}—{% endif %}</td>
+                        <td>{{ payment.payment_method|default:"—" }}</td>
+                        <td><code class="small">{{ payment.transaction_id|default:"—" }}</code></td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="11" class="text-center">No payment history for this Pedi.</td></tr>
+                    <tr><td colspan="11" class="text-center py-4 text-muted">No payment history for this Pedi.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>

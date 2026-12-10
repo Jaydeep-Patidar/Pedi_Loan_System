@@ -1,74 +1,88 @@
 {% extends 'base.html' %}
 {% load custom_filters %}
+{% block title %}Loan Settings — Pedi Finance{% endblock %}
 {% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Loan Application Settings</h1>
+        <p class="page-subtitle">Configure the active application window, default interest rate, duration, and penalty policy.</p>
+    </div>
+    <a href="{% url 'admin_loan_settings_history' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-clock-rotate-left me-1"></i> View Settings History</a>
+</div>
+
 <div class="row justify-content-center">
-    <div class="col-md-6">
+    <div class="col-lg-7">
         <div class="card">
-            <div class="card-header bg-primary text-white">
-                <h4>Loan Application Settings</h4>
-            </div>
-            <div class="card-body">
-                <div class="mb-3 text-end">
-                    <a href="{% url 'admin_loan_settings_history' %}" class="btn btn-outline-secondary btn-sm">View Settings History</a>
-                </div>
-                <form method="post">
+            <div class="card-body p-4">
+                <form method="post" data-loading>
                     {% csrf_token %}
-                    <div class="mb-3">
-                        <label>Application Start Date</label>
-                        <input type="date" name="start_date" value="{{ settings.start_date|date:'Y-m-d' }}" class="form-control" required>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Application Start Date</label>
+                            <input type="date" name="start_date" value="{{ settings.start_date|date:'Y-m-d' }}" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Application End Date</label>
+                            <input type="date" name="end_date" value="{{ settings.end_date|date:'Y-m-d' }}" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Default Interest Rate (%)</label>
+                            <input type="number" step="0.5" name="default_interest_rate" value="{{ settings.default_interest_rate }}" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Default Loan Duration (months)</label>
+                            <input type="number" name="default_loan_duration_months" value="{{ settings.default_loan_duration_months }}" class="form-control" required>
+                        </div>
                     </div>
-                    <div class="mb-3">
-                        <label>Application End Date</label>
-                        <input type="date" name="end_date" value="{{ settings.end_date|date:'Y-m-d' }}" class="form-control" required>
-                    </div>
-                    <div class="mb-3">
-                        <label>Default Interest Rate (%)</label>
-                        <input type="number" step="0.5" name="default_interest_rate" value="{{ settings.default_interest_rate }}" class="form-control" required>
-                    </div>
-                    <div class="mb-3">
-                        <label>Default Loan Duration (months)</label>
-                        <input type="number" name="default_loan_duration_months" value="{{ settings.default_loan_duration_months }}" class="form-control" required>
-                    </div>
-                    <hr>
+
+                    <hr class="my-4">
+                    <h6 class="fw-semibold mb-3">Default Overdue Penalty Policy</h6>
+
                     <div class="form-check mb-3">
                         <input class="form-check-input" type="checkbox" id="penalty_enabled" name="penalty_enabled" {% if settings.penalty_enabled %}checked{% endif %}>
-                        <label class="form-check-label" for="penalty_enabled">Enable penalty / late fee settings</label>
+                        <label class="form-check-label fw-medium" for="penalty_enabled">Enable penalty / late fee settings</label>
                     </div>
                     <div class="mb-3">
-                        <label>Grace Days</label>
+                        <label class="form-label">Grace Days</label>
                         <input type="number" name="grace_days" value="{{ settings.grace_days }}" class="form-control" min="0">
                     </div>
-                    <div class="form-check mb-3">
-                        <input class="form-check-input" type="checkbox" id="enable_late_fee_per_day" name="enable_late_fee_per_day" {% if settings.enable_late_fee_per_day %}checked{% endif %}>
-                        <label class="form-check-label" for="enable_late_fee_per_day">Enable late fee per day</label>
+
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="enable_late_fee_per_day" name="enable_late_fee_per_day" {% if settings.enable_late_fee_per_day %}checked{% endif %}>
+                                <label class="form-check-label" for="enable_late_fee_per_day">Enable late fee per day</label>
+                            </div>
+                            <input type="number" step="0.01" name="late_fee_per_day" value="{{ settings.late_fee_per_day }}" class="form-control" min="0" placeholder="Late fee per day (₹)">
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="enable_fixed_penalty" name="enable_fixed_penalty" {% if settings.enable_fixed_penalty %}checked{% endif %}>
+                                <label class="form-check-label" for="enable_fixed_penalty">Enable fixed penalty amount</label>
+                            </div>
+                            <input type="number" step="0.01" name="fixed_penalty_amount" value="{{ settings.fixed_penalty_amount }}" class="form-control" min="0" placeholder="Fixed penalty amount (₹)">
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="enable_percentage_penalty" name="enable_percentage_penalty" {% if settings.enable_percentage_penalty %}checked{% endif %}>
+                                <label class="form-check-label" for="enable_percentage_penalty">Enable percentage penalty (%)</label>
+                            </div>
+                            <input type="number" step="0.01" name="percentage_penalty_rate" value="{{ settings.percentage_penalty_rate }}" class="form-control" min="0" placeholder="Percentage penalty rate (%)">
+                        </div>
                     </div>
-                    <div class="mb-3">
-                        <label>Late Fee Per Day</label>
-                        <input type="number" step="0.01" name="late_fee_per_day" value="{{ settings.late_fee_per_day }}" class="form-control" min="0">
+
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-check me-1"></i> Save Settings</button>
+                        <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-secondary">Cancel</a>
                     </div>
-                    <div class="form-check mb-3">
-                        <input class="form-check-input" type="checkbox" id="enable_fixed_penalty" name="enable_fixed_penalty" {% if settings.enable_fixed_penalty %}checked{% endif %}>
-                        <label class="form-check-label" for="enable_fixed_penalty">Enable fixed penalty amount</label>
-                    </div>
-                    <div class="mb-3">
-                        <label>Fixed Penalty Amount</label>
-                        <input type="number" step="0.01" name="fixed_penalty_amount" value="{{ settings.fixed_penalty_amount }}" class="form-control" min="0">
-                    </div>
-                    <div class="form-check mb-3">
-                        <input class="form-check-input" type="checkbox" id="enable_percentage_penalty" name="enable_percentage_penalty" {% if settings.enable_percentage_penalty %}checked{% endif %}>
-                        <label class="form-check-label" for="enable_percentage_penalty">Enable percentage penalty (%)</label>
-                    </div>
-                    <div class="mb-3">
-                        <label>Percentage Penalty Rate</label>
-                        <input type="number" step="0.01" name="percentage_penalty_rate" value="{{ settings.percentage_penalty_rate }}" class="form-control" min="0">
-                    </div>
-                    <button type="submit" class="btn btn-primary">Save Settings</button>
-                    <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary">Cancel</a>
                 </form>
             </div>
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         const penaltyEnabled = document.getElementById('penalty_enabled');
@@ -77,13 +91,9 @@
         const percentagePenalty = document.getElementById('enable_percentage_penalty');
 
         function syncPenaltyCheckboxes(changed) {
-            if (!changed.checked) {
-                return;
-            }
+            if (!changed.checked) return;
             [lateFee, fixedPenalty, percentagePenalty].forEach(function (checkbox) {
-                if (checkbox !== changed && checkbox) {
-                    checkbox.checked = false;
-                }
+                if (checkbox !== changed && checkbox) checkbox.checked = false;
             });
         }
 
@@ -100,9 +110,7 @@
         [lateFee, fixedPenalty, percentagePenalty].forEach(function (checkbox) {
             if (checkbox) {
                 checkbox.addEventListener('change', function () {
-                    if (this.checked) {
-                        syncPenaltyCheckboxes(this);
-                    }
+                    if (this.checked) syncPenaltyCheckboxes(this);
                 });
             }
         });

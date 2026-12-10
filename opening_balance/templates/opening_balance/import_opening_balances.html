@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}Import Opening Balances — Pedi Finance{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Import Member Opening Balances</h1>
+        <p class="page-subtitle">Bulk upload CSV or Excel spreadsheets of migrated member balances.</p>
+    </div>
+    <a href="{% url 'opening_balance_import_template' %}" class="btn btn-outline-primary btn-sm"><i class="fas fa-download me-1"></i> Download Template</a>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-body p-4">
+                <p class="text-muted small mb-4">
+                    One row per <strong>migrated</strong> member. Column <code>opening_contribution_balance</code> = final net balance (after any manual withdrawals).
+                </p>
+                <form method="post" enctype="multipart/form-data" id="importForm">
+                    {% csrf_token %}
+                    <div class="mb-4">
+                        <label class="form-label" for="{{ form.file.id_for_label }}">{{ form.file.label }}</label>
+                        {{ form.file }}
+                        <div class="form-text">{{ form.file.help_text }}</div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-success" id="importBtn"><i class="fas fa-upload me-1"></i> Import File</button>
+                        <a href="{% url 'member_opening_balance_list' %}" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('importForm').addEventListener('submit', function () {
+    const btn = document.getElementById('importBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Importing...';
+});
+</script>
+{% endblock %}

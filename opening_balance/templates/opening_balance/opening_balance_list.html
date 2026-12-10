@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+{% block title %}System Opening Balances — Pedi Finance{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">System Opening Balances</h1>
+        <p class="page-subtitle">Manage the starting committee cash position at software cutover.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'opening_dashboard' %}" class="btn btn-outline-secondary btn-sm">Dashboard</a>
+        <a href="{% url 'create_system_opening_balance' %}" class="btn btn-primary btn-sm">Set Opening Balance</a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        {% if active_record %}
+        <div class="alert alert-success d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <strong>Active:</strong> <span class="tabular-nums">{{ active_record.amount|currency }}</span> &mdash; {{ active_record.opening_date|date:"d M Y" }}
+            </div>
+            <a href="{% url 'edit_system_opening_balance' active_record.pk %}" class="btn btn-sm btn-outline-success">Edit</a>
+        </div>
+        {% else %}
+        <div class="alert alert-warning">No active system opening balance. <a href="{% url 'create_system_opening_balance' %}" class="alert-link">Create one</a>.</div>
+        {% endif %}
+
+        <form method="get" class="row g-2 mb-3">
+            <div class="col-md-5">
+                <input type="search" name="q" value="{{ search_term|default:'' }}" class="form-control" placeholder="Search description..." />
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">Search</button>
+            </div>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table table-modern">
+                <thead>
+                    <tr>
+                        <th class="text-end">Amount</th>
+                        <th>Opening Date</th>
+                        <th>Status</th>
+                        <th>Description</th>
+                        <th>Created By</th>
+                        <th>Created At</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in records %}
+                    <tr>
+                        <td class="text-end amount fw-semibold">{{ r.amount|currency }}</td>
+                        <td>{{ r.opening_date|date:"d M Y" }}</td>
+                        <td>{% if r.is_active %}<span class="badge-soft badge-soft-success">Active</span>{% else %}<span class="badge-soft badge-soft-secondary">Archived</span>{% endif %}</td>
+                        <td class="text-muted">{{ r.description|truncatechars:60|default:"—" }}</td>
+                        <td>{{ r.created_by.username }}</td>
+                        <td>{{ r.created_at|date:"d M Y H:i" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center py-4 text-muted">No system opening balance records.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include 'includes/pagination_controls.html' %}
+    </div>
+</div>
+{% endblock %}

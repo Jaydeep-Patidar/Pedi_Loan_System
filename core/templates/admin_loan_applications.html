@@ -1,59 +1,74 @@
 {% extends 'base.html' %}
 {% load custom_filters %}
+{% block title %}Loan Applications — Pedi Finance{% endblock %}
 {% block content %}
-<div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center">
-        <h4>Loan Applications</h4>
-        <form method="get" class="d-flex gap-2 align-items-center mb-0">
-            <input type="search" name="q" value="{{ search_term|default:'' }}" class="form-control form-control-sm" placeholder="Search member or application" />
-            <select name="status" class="form-select form-select-sm">
-                <option value="">All</option>
-                <option value="Pending" {% if status == 'Pending' %}selected{% endif %}>Pending</option>
-                <option value="Approved" {% if status == 'Approved' %}selected{% endif %}>Approved</option>
-                <option value="Closed" {% if status == 'Closed' %}selected{% endif %}>Closed</option>
-                <option value="Rejected" {% if status == 'Rejected' %}selected{% endif %}>Rejected</option>
-            </select>
-            <button type="submit" class="btn btn-primary btn-sm">Filter</button>
-        </form>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Loan Applications</h1>
+        <p class="page-subtitle">Review, approve, or reject member loan applications.</p>
     </div>
+    <a href="{% url 'admin_loan_settings' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-sliders me-1"></i> Loan Settings</a>
+</div>
+
+<div class="card">
     <div class="card-body">
+        <form method="get" class="row g-2 mb-3 align-items-center">
+            <div class="col-md-5">
+                <input type="search" name="q" value="{{ search_term|default:'' }}" class="form-control" placeholder="Search member..." />
+            </div>
+            <div class="col-md-3">
+                <select name="status" class="form-select">
+                    <option value="">All Statuses</option>
+                    <option value="Pending" {% if status == 'Pending' %}selected{% endif %}>Pending</option>
+                    <option value="Approved" {% if status == 'Approved' %}selected{% endif %}>Approved</option>
+                    <option value="Closed" {% if status == 'Closed' %}selected{% endif %}>Closed</option>
+                    <option value="Rejected" {% if status == 'Rejected' %}selected{% endif %}>Rejected</option>
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">Filter</button>
+            </div>
+        </form>
+
         <div class="table-responsive">
-            <table class="table table-bordered">
+            <table class="table table-modern">
                 <thead>
                     <tr>
                         <th>Member</th>
-                        <th>Amount</th>
+                        <th class="text-end">Amount</th>
                         <th>Purpose</th>
                         <th>Applied Date</th>
                         <th>Status</th>
-                        <th>Action</th>
+                        <th class="text-end">Action</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for app in applications %}
-                        <td>{{ app.member.user.get_full_name }}</td>
-                        <td>{{ app.requested_amount|currency }}</td>
-                        <td>{{ app.purpose|truncatechars:50 }}</td>
-                        <td>{{ app.applied_date|date:"d-m-Y" }}</td>
+                    <tr>
+                        <td class="fw-medium">{{ app.member.user.get_full_name|default:app.member.user.username }}</td>
+                        <td class="text-end amount fw-semibold">{{ app.requested_amount|currency }}</td>
+                        <td class="text-muted">{{ app.purpose|truncatechars:50|default:"—" }}</td>
+                        <td>{{ app.applied_date|date:"d M Y" }}</td>
                         <td>
-                            {% if app.status == 'Pending' %}<span class="badge bg-warning">Pending</span>
-                            {% elif app.status == 'Approved' %}<span class="badge bg-success">Approved</span>
-                            {% elif app.status == 'Closed' %}<span class="badge bg-secondary">Closed</span>
-                            {% else %}<span class="badge bg-danger">Rejected</span>{% endif %}
+                            {% if app.status == 'Pending' %}<span class="badge-soft badge-soft-warning">Pending</span>
+                            {% elif app.status == 'Approved' %}<span class="badge-soft badge-soft-success">Approved</span>
+                            {% elif app.status == 'Closed' %}<span class="badge-soft badge-soft-secondary">Closed</span>
+                            {% else %}<span class="badge-soft badge-soft-danger">Rejected</span>{% endif %}
                         </td>
-                        <td>
+                        <td class="text-end text-nowrap">
                             {% if app.status == 'Pending' %}
                             <a href="{% url 'approve_loan_application' app.id %}" class="btn btn-sm btn-success">Approve</a>
-                            <a href="{% url 'reject_loan_application' app.id %}" class="btn btn-sm btn-danger" onclick="return confirm('Reject this application?')">Reject</a>
-                            {% elif app.status == 'Approved' or app.status == 'Closed' %}
-                            <span class="text-muted">Processed</span>
+                            <form method="post" action="{% url 'reject_loan_application' app.id %}" class="d-inline" onsubmit="return confirm('Reject this application?')">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Reject</button>
+                            </form>
                             {% else %}
-                            <span class="text-muted">Processed</span>
+                            <span class="text-muted small">Processed</span>
                             {% endif %}
                         </td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="6" class="text-center">No applications found.</td></tr>
+                    <tr><td colspan="6" class="text-center py-4 text-muted">No applications found.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>

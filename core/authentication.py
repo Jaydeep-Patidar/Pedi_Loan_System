@@ -28,6 +28,21 @@ def _sign(message: bytes, secret: str) -> str:
     return base64url_encode(signature)
 
 
+def _password_fingerprint(user) -> str:
+    return hashlib.sha256((user.password or '').encode('utf-8')).hexdigest()[:12]
+
+
+def is_member_active_for_user(user) -> bool:
+    """Return False if the user has a deactivated Member profile."""
+    try:
+        profile = user.member_profile
+    except Exception:
+        return True
+    if profile is None:
+        return True
+    return bool(profile.is_active)
+
+
 def generate_jwt_token(user, token_type='access') -> str:
     now = int(time.time())
     exp = now + (ACCESS_TOKEN_LIFETIME if token_type == 'access' else REFRESH_TOKEN_LIFETIME)
@@ -35,6 +50,7 @@ def generate_jwt_token(user, token_type='access') -> str:
         'user_id': user.pk,
         'username': user.username,
         'token_type': token_type,
+        'pwd_fp': _password_fingerprint(user),
         'iat': now,
         'exp': exp,
     }
@@ -71,6 +87,16 @@ def decode_jwt_token(token, required_token_type='access') -> dict:
     return payload
 
 
+def validate_user_for_token(user, payload):
+    if not user.is_active:
+        raise exceptions.AuthenticationFailed('User is inactive')
+    if not is_member_active_for_user(user):
+        raise exceptions.AuthenticationFailed('Member account is deactivated')
+    token_fp = payload.get('pwd_fp')
+    if token_fp is not None and not hmac.compare_digest(token_fp, _password_fingerprint(user)):
+        raise exceptions.AuthenticationFailed('Token invalidated by password change')
+
+
 class JWTAuthentication(authentication.BaseAuthentication):
     def authenticate(self, request):
         auth_header = authentication.get_authorization_header(request).split()
@@ -88,7 +114,5 @@ class JWTAuthentication(authentication.BaseAuthentication):
         except User.DoesNotExist:
             raise exceptions.AuthenticationFailed('User not found')
 
-        if not user.is_active:
-            raise exceptions.AuthenticationFailed('User is inactive')
-
+        validate_user_for_token(user, payload)
         return (user, token)

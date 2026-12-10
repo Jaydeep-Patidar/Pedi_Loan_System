@@ -1,0 +1,98 @@
+{% with url_name=request.resolver_match.url_name %}
+{% if nav_role == 'admin' %}
+    <div class="sidebar-section-label">Overview</div>
+    <a class="nav-link {% if url_name == 'admin_dashboard' %}active{% endif %}" href="{% url 'admin_dashboard' %}">
+        <i class="fas fa-chart-pie"></i><span>Dashboard</span>
+    </a>
+
+    <div class="sidebar-section-label">Members &amp; Pedis</div>
+    <a class="nav-link {% if url_name == 'member_list' or url_name == 'member_create' or url_name == 'member_edit' or url_name == 'member_delete' or url_name == 'member_activate' %}active{% endif %}" href="{% url 'member_list' %}">
+        <i class="fas fa-users"></i><span>Members</span>
+    </a>
+    <a class="nav-link {% if url_name == 'pedi_list' or url_name == 'pedi_create' or url_name == 'pedi_edit' or url_name == 'assign_members' or url_name == 'pedi_member_exit' %}active{% endif %}" href="{% url 'pedi_list' %}">
+        <i class="fas fa-layer-group"></i><span>Pedi Committees</span>
+    </a>
+    <a class="nav-link {% if url_name == 'monthly_payments' or url_name == 'monthly_payments_list' %}active{% endif %}" href="{% url 'monthly_payments_list' %}">
+        <i class="fas fa-money-bill-wave"></i><span>Monthly Payments</span>
+    </a>
+    <a class="nav-link {% if url_name == 'pedi_payment_history_menu' or url_name == 'pedi_payment_history' %}active{% endif %}" href="{% url 'pedi_payment_history_menu' %}">
+        <i class="fas fa-clock-rotate-left"></i><span>Pedi Payment History</span>
+    </a>
+
+    <div class="sidebar-section-label">Loan Portfolio</div>
+    <a class="nav-link {% if url_name == 'loan_list' or url_name == 'loan_create' or url_name == 'loan_edit' or url_name == 'admin_loan_pay' %}active{% endif %}" href="{% url 'loan_list' %}">
+        <i class="fas fa-hand-holding-dollar"></i><span>Loans</span>
+    </a>
+    <a class="nav-link {% if url_name == 'admin_loan_applications' or url_name == 'approve_loan_application' %}active{% endif %}" href="{% url 'admin_loan_applications' %}">
+        <i class="fas fa-file-signature"></i><span>Loan Applications</span>
+    </a>
+    <a class="nav-link {% if url_name == 'admin_loan_payments' %}active{% endif %}" href="{% url 'admin_loan_payments' %}">
+        <i class="fas fa-receipt"></i><span>Loan Payments</span>
+    </a>
+    <a class="nav-link {% if url_name == 'admin_loan_settings' or url_name == 'admin_loan_settings_history' %}active{% endif %}" href="{% url 'admin_loan_settings' %}">
+        <i class="fas fa-sliders"></i><span>Loan Settings</span>
+    </a>
+
+    <div class="sidebar-section-label">Settlements &amp; Treasury</div>
+    <a class="nav-link {% if url_name == 'withdrawal_requests_admin_list' or url_name == 'withdrawal_admin_detail' or url_name == 'approve_withdrawal' or url_name == 'reject_withdrawal' or url_name == 'process_withdrawal_payment' %}active{% endif %}" href="{% url 'withdrawal_requests_admin_list' %}">
+        <i class="fas fa-arrow-right-from-bracket"></i><span>Withdrawal Requests</span>
+    </a>
+    <a class="nav-link {% if url_name == 'withdrawal_admin_list' or url_name == 'withdrawal_receipt' %}active{% endif %}" href="{% url 'withdrawal_admin_list' %}">
+        <i class="fas fa-money-bill-transfer"></i><span>Withdrawal Transactions</span>
+    </a>
+    <a class="nav-link {% if url_name == 'opening_dashboard' or url_name == 'opening_balance_list' or url_name == 'create_system_opening_balance' or url_name == 'edit_system_opening_balance' or url_name == 'member_opening_balance_list' or url_name == 'create_member_opening_balance' or url_name == 'member_opening_edit' or url_name == 'import_opening_balances' or url_name == 'opening_history' %}active{% endif %}" href="{% url 'opening_dashboard' %}">
+        <i class="fas fa-scale-balanced"></i><span>Opening Balance</span>
+    </a>
+
+    <div class="sidebar-section-label">Reports &amp; Admin</div>
+    <a class="nav-link {% if url_name == 'reports' %}active{% endif %}" href="{% url 'reports' %}">
+        <i class="fas fa-file-excel"></i><span>Reports &amp; Exports</span>
+    </a>
+    <a class="nav-link {% if url_name == 'notice_list' or url_name == 'notice_create' or url_name == 'notice_edit' or url_name == 'notice_delete' %}active{% endif %}" href="{% url 'notice_list' %}">
+        <i class="fas fa-bullhorn"></i><span>Notices</span>
+    </a>
+    <a class="nav-link {% if url_name == 'password_change' %}active{% endif %}" href="{% url 'password_change' %}">
+        <i class="fas fa-key"></i><span>Change Password</span>
+    </a>
+{% else %}
+    <div class="sidebar-section-label">Overview</div>
+    <a class="nav-link {% if url_name == 'member_dashboard' %}active{% endif %}" href="{% url 'member_dashboard' %}">
+        <i class="fas fa-chart-pie"></i><span>Dashboard</span>
+    </a>
+
+    <div class="sidebar-section-label">Pedi &amp; Payments</div>
+    <a class="nav-link {% if url_name == 'member_payments' or url_name == 'make_payment' or url_name == 'member_pedi_exit_request' %}active{% endif %}" href="{% url 'member_payments' %}">
+        <i class="fas fa-wallet"></i><span>My Payments</span>
+    </a>
+    <a class="nav-link {% if url_name == 'payment_history' %}active{% endif %}" href="{% url 'payment_history' %}">
+        <i class="fas fa-clock-rotate-left"></i><span>Payment History</span>
+    </a>
+
+    <div class="sidebar-section-label">Loans</div>
+    <a class="nav-link {% if url_name == 'member_loans' or url_name == 'loan_pay_online' %}active{% endif %}" href="{% url 'member_loans' %}">
+        <i class="fas fa-hand-holding-dollar"></i><span>My Loans</span>
+    </a>
+    <a class="nav-link {% if url_name == 'apply_loan' %}active{% endif %}" href="{% url 'apply_loan' %}">
+        <i class="fas fa-file-circle-plus"></i><span>Apply Loan</span>
+    </a>
+    <a class="nav-link {% if url_name == 'loan_payment_history' %}active{% endif %}" href="{% url 'loan_payment_history' %}">
+        <i class="fas fa-receipt"></i><span>Loan Payment History</span>
+    </a>
+
+    <div class="sidebar-section-label">Withdrawals</div>
+    <a class="nav-link {% if url_name == 'request_withdrawal' %}active{% endif %}" href="{% url 'request_withdrawal' %}">
+        <i class="fas fa-money-bill-wave"></i><span>Request Withdrawal</span>
+    </a>
+    <a class="nav-link {% if url_name == 'withdrawal_requests_list' or url_name == 'withdrawal_detail' or url_name == 'withdrawal_receipt' %}active{% endif %}" href="{% url 'withdrawal_requests_list' %}">
+        <i class="fas fa-list-check"></i><span>My Withdrawal Requests</span>
+    </a>
+
+    <div class="sidebar-section-label">Account</div>
+    <a class="nav-link {% if url_name == 'member_notices' %}active{% endif %}" href="{% url 'member_notices' %}">
+        <i class="fas fa-bullhorn"></i><span>Notices</span>
+    </a>
+    <a class="nav-link {% if url_name == 'password_change' %}active{% endif %}" href="{% url 'password_change' %}">
+        <i class="fas fa-key"></i><span>Change Password</span>
+    </a>
+{% endif %}
+{% endwith %}

@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block title %}Opening Balance Audit History — Pedi Finance{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Opening Balance Audit History</h1>
+        <p class="page-subtitle">Immutable audit trail of system and member opening balance changes.</p>
+    </div>
+    <a href="{% url 'opening_dashboard' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left me-1"></i> Dashboard</a>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <form method="get" class="row g-2 mb-3 align-items-center">
+            <div class="col-md-5">
+                <input type="search" name="q" value="{{ search_term|default:'' }}" class="form-control" placeholder="Search notes or user..." />
+            </div>
+            <div class="col-md-3">
+                <select name="type" class="form-select">
+                    <option value="">All Types</option>
+                    <option value="system" {% if record_type == 'system' %}selected{% endif %}>System</option>
+                    <option value="member" {% if record_type == 'member' %}selected{% endif %}>Member</option>
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">Filter</button>
+            </div>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table table-modern">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Record</th>
+                        <th>Action</th>
+                        <th>Member</th>
+                        <th>By</th>
+                        <th>Changes</th>
+                        <th>Notes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr>
+                        <td class="text-nowrap">{{ log.performed_at|date:"d M Y H:i" }}</td>
+                        <td>{{ log.get_record_type_display }} #{{ log.record_id }}</td>
+                        <td><span class="badge-soft badge-soft-secondary">{{ log.get_action_display }}</span></td>
+                        <td>{% if log.member %}{{ log.member.user.get_full_name }}{% else %}—{% endif %}</td>
+                        <td>{{ log.performed_by.username }}</td>
+                        <td><pre class="mb-0 small bg-light p-2 rounded border" style="max-width:280px;white-space:pre-wrap;">{{ log.new_values }}</pre></td>
+                        <td class="small text-muted">{{ log.notes|default:"—" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7" class="text-center py-4 text-muted">No audit history.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include 'includes/pagination_controls.html' %}
+    </div>
+</div>
+{% endblock %}

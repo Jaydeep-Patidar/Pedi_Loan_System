@@ -1,8 +1,14 @@
 """Shared payment completion and breakdown helpers for Pedi monthly payments."""
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from django.db import transaction
 from django.utils import timezone
+
+
+def rupees_to_paise(amount) -> int:
+    """Convert a rupee amount to integer paise without binary floating point."""
+    quantized = Decimal(str(amount)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    return int((quantized * Decimal('100')).to_integral_value(rounding=ROUND_HALF_UP))
 
 
 def get_payment_breakdown(payment, today=None):

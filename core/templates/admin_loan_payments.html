@@ -1,25 +1,35 @@
 {% extends 'base.html' %}
 {% load custom_filters %}
+{% block title %}Loan Payments — Pedi Finance{% endblock %}
 {% block content %}
-<div class="card">
-    <div class="card-header">
-        <h4>All Loan Payments</h4>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">All Loan Payments</h1>
+        <p class="page-subtitle">Complete audit ledger of cash and online loan repayments.</p>
     </div>
+    <a href="{% url 'loan_list' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left me-1"></i> Back to Loans</a>
+</div>
+
+<div class="card">
     <div class="card-body">
-        <form method="get" class="mb-3 d-flex gap-2 justify-content-between">
-            <input type="search" name="q" value="{{ search_term|default:'' }}" class="form-control form-control-sm w-50" placeholder="Search member or transaction" />
-            <button type="submit" class="btn btn-primary btn-sm">Search</button>
+        <form method="get" class="row g-2 mb-3">
+            <div class="col-md-5">
+                <input type="search" name="q" value="{{ search_term|default:'' }}" class="form-control" placeholder="Search member or transaction ID..." />
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">Search</button>
+            </div>
         </form>
         <div class="table-responsive">
-            <table class="table table-bordered table-striped table-sm">
-                <thead class="table-light">
+            <table class="table table-modern">
+                <thead>
                     <tr>
                         <th>Member</th>
-                        <th>Loan ID</th>
-                        <th>EMI Paid</th>
-                        <th>Penalty Paid</th>
-                        <th>Total Paid</th>
-                        <th>Payment Date</th>
+                        <th>Loan</th>
+                        <th class="text-end">EMI Paid</th>
+                        <th class="text-end">Penalty Paid</th>
+                        <th class="text-end">Total Paid</th>
+                        <th>Date</th>
                         <th>Method</th>
                         <th>Transaction ID</th>
                     </tr>
@@ -27,17 +37,23 @@
                 <tbody>
                     {% for payment in payments %}
                     <tr>
-                        <td>{{ payment.loan.member.user.get_full_name }}</td>
-                        <td>#{{ payment.loan.id }}</td>
-                        <td>{{ payment.get_base_collected|currency }}</td>
-                        <td>{{ payment.get_penalty_collected|currency }}</td>
-                        <td class="fw-semibold">{{ payment.get_total_collected|currency }}</td>
-                        <td>{{ payment.payment_date|date:"d-m-Y H:i" }}</td>
-                        <td>{{ payment.payment_method }}</td>
-                        <td>{{ payment.transaction_id|default:"-" }}</td>
+                        <td class="fw-medium">{{ payment.loan.member.user.get_full_name|default:payment.loan.member.user.username }}</td>
+                        <td><span class="badge-soft badge-soft-secondary">#{{ payment.loan.id }}</span></td>
+                        <td class="text-end amount">{{ payment.get_base_collected|currency }}</td>
+                        <td class="text-end amount text-muted">{{ payment.get_penalty_collected|currency }}</td>
+                        <td class="text-end amount fw-semibold">{{ payment.get_total_collected|currency }}</td>
+                        <td>{{ payment.payment_date|date:"d M Y H:i" }}</td>
+                        <td>
+                            {% if payment.payment_method == 'Online' %}
+                                <span class="badge-soft badge-soft-info">Online</span>
+                            {% else %}
+                                <span class="badge-soft badge-soft-secondary">{{ payment.payment_method }}</span>
+                            {% endif %}
+                        </td>
+                        <td><code class="small">{{ payment.transaction_id|default:"—" }}</code></td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="8" class="text-center">No loan payments recorded.</td></tr>
+                    <tr><td colspan="8" class="text-center py-4 text-muted">No loan payments recorded.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>

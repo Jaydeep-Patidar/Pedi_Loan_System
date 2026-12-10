@@ -1,83 +1,77 @@
 {% extends 'base.html' %}
 {% load custom_filters %}
-
+{% block title %}Withdrawal Requests — Pedi Finance{% endblock %}
 {% block content %}
-<div class="container-fluid">
-    <h2 class="mb-4">Pedi Withdrawal Requests</h2>
-    
-    <div class="card mb-3">
-        <div class="card-body">
-            <p class="text-muted mb-2"><strong>Info:</strong> Final pedi settlement requests. Members must close all loans, clear pedi dues, and exit all pedis before requesting.</p>
-            <div class="d-flex flex-wrap gap-2">
-                <span class="badge bg-warning">Pending: {{ status_counts.Pending }}</span>
-                <span class="badge bg-info">Under Review: {{ status_counts.Approved }}</span>
-                <span class="badge bg-danger">Rejected: {{ status_counts.Rejected }}</span>
-                <span class="badge bg-success">Withdrawn: {{ status_counts.Withdrawn }}</span>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Pedi Withdrawal Requests</h1>
+        <p class="page-subtitle">Final settlement requests. Members must close loans, clear dues, and exit all pedis.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <span class="badge-soft badge-soft-warning">Pending: {{ status_counts.Pending }}</span>
+        <span class="badge-soft badge-soft-info">Under Review: {{ status_counts.Approved }}</span>
+        <span class="badge-soft badge-soft-danger">Rejected: {{ status_counts.Rejected }}</span>
+        <span class="badge-soft badge-soft-success">Withdrawn: {{ status_counts.Withdrawn }}</span>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <input type="text" name="search" class="form-control" placeholder="Search member..." value="{{ search_term }}">
             </div>
-        </div>
+            <div class="col-md-3">
+                <select name="status" class="form-select">
+                    <option value="">All Statuses</option>
+                    <option value="Pending" {% if status_filter == 'Pending' %}selected{% endif %}>Pending</option>
+                    <option value="Approved" {% if status_filter == 'Approved' %}selected{% endif %}>Under Review</option>
+                    <option value="Rejected" {% if status_filter == 'Rejected' %}selected{% endif %}>Rejected</option>
+                    <option value="Withdrawn" {% if status_filter == 'Withdrawn' %}selected{% endif %}>Withdrawn</option>
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">Filter</button>
+            </div>
+        </form>
     </div>
-    
-    <div class="card mb-3">
-        <div class="card-body">
-            <form method="get" class="row g-2">
-                <div class="col-md-3">
-                    <input type="text" name="search" class="form-control" placeholder="Search member..." value="{{ search_term }}">
-                </div>
-                <div class="col-md-2">
-                    <select name="status" class="form-control">
-                        <option value="">All Status</option>
-                        <option value="Pending" {% if status_filter == 'Pending' %}selected{% endif %}>Pending</option>
-                        <option value="Approved" {% if status_filter == 'Approved' %}selected{% endif %}>Under Review</option>
-                        <option value="Rejected" {% if status_filter == 'Rejected' %}selected{% endif %}>Rejected</option>
-                        <option value="Withdrawn" {% if status_filter == 'Withdrawn' %}selected{% endif %}>Withdrawn</option>
-                    </select>
-                </div>
-                <div class="col-md-1">
-                    <button type="submit" class="btn btn-primary w-100">Filter</button>
-                </div>
-            </form>
-        </div>
-    </div>
-    
-    {% if requests %}
-    <div class="card">
+</div>
+
+{% if requests %}
+<div class="card">
+    <div class="card-body p-0">
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
-                <thead class="table-light">
+            <table class="table table-modern">
+                <thead>
                     <tr>
                         <th>ID</th>
                         <th>Member</th>
-                        <th>Amount</th>
+                        <th class="text-end">Amount</th>
                         <th>Loan</th>
                         <th>Pedi Dues</th>
                         <th>Status</th>
                         <th>Created</th>
-                        <th>Action</th>
+                        <th class="text-end">Action</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for item in enriched_requests %}
                     {% with wr=item.request snap=item.snapshot %}
                     <tr>
-                        <td>#{{ wr.id }}</td>
-                        <td>{{ wr.member.user.get_full_name }}</td>
-                        <td>₹ {{ wr.requested_amount|floatformat:2 }}</td>
-                        <td><small>{{ snap.loan_status }}</small></td>
-                        <td><small>{{ snap.pending_pedi_count }} pending</small></td>
+                        <td><span class="badge-soft badge-soft-secondary">#{{ wr.id }}</span></td>
+                        <td class="fw-medium">{{ wr.member.user.get_full_name|default:wr.member.user.username }}</td>
+                        <td class="text-end amount fw-semibold">{{ wr.requested_amount|currency }}</td>
+                        <td><small class="text-muted">{{ snap.loan_status }}</small></td>
+                        <td><small class="text-muted">{{ snap.pending_pedi_count }} pending</small></td>
                         <td>
-                            {% if wr.status == 'Pending' %}
-                                <span class="badge bg-warning">Pending</span>
-                            {% elif wr.status == 'Approved' %}
-                                <span class="badge bg-info">Under Review</span>
-                            {% elif wr.status == 'Rejected' %}
-                                <span class="badge bg-danger">Rejected</span>
-                            {% elif wr.status == 'Withdrawn' %}
-                                <span class="badge bg-success">Withdrawn</span>
-                            {% endif %}
+                            {% if wr.status == 'Pending' %}<span class="badge-soft badge-soft-warning">Pending</span>
+                            {% elif wr.status == 'Approved' %}<span class="badge-soft badge-soft-info">Under Review</span>
+                            {% elif wr.status == 'Rejected' %}<span class="badge-soft badge-soft-danger">Rejected</span>
+                            {% elif wr.status == 'Withdrawn' %}<span class="badge-soft badge-soft-success">Withdrawn</span>{% endif %}
                         </td>
-                        <td>{{ wr.created_at|date:"d-m-Y" }}</td>
-                        <td>
-                            <a href="{% url 'withdrawal_admin_detail' wr.id %}" class="btn btn-sm btn-primary">View</a>
+                        <td>{{ wr.created_at|date:"d M Y" }}</td>
+                        <td class="text-end">
+                            <a href="{% url 'withdrawal_admin_detail' wr.id %}" class="btn btn-sm btn-primary">Review</a>
                         </td>
                     </tr>
                     {% endwith %}
@@ -86,38 +80,9 @@
             </table>
         </div>
     </div>
-    
-    {% if page_obj.has_other_pages %}
-    <nav class="mt-4">
-        <ul class="pagination">
-            {% if page_obj.has_previous %}
-                <li class="page-item">
-                    <a class="page-link" href="?page=1">First</a>
-                </li>
-                <li class="page-item">
-                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}">Previous</a>
-                </li>
-            {% endif %}
-            
-            <li class="page-item active">
-                <span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
-            </li>
-            
-            {% if page_obj.has_next %}
-                <li class="page-item">
-                    <a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a>
-                </li>
-                <li class="page-item">
-                    <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}">Last</a>
-                </li>
-            {% endif %}
-        </ul>
-    </nav>
-    {% endif %}
-    {% else %}
-    <div class="alert alert-info">
-        <p>No withdrawal requests found.</p>
-    </div>
-    {% endif %}
 </div>
+{% include 'includes/pagination_controls.html' %}
+{% else %}
+<div class="card"><div class="card-body text-center py-5 text-muted">No withdrawal requests found.</div></div>
+{% endif %}
 {% endblock %}

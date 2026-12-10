@@ -1,12 +1,13 @@
 {% extends 'base.html' %}
 {% load custom_filters %}
+{% block title %}Razorpay Checkout — Pedi Finance{% endblock %}
 {% block extra_js %}
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 {{ payment_data_json|json_script:"payment-data" }}
 <script>
     document.addEventListener("DOMContentLoaded", function() {
         const paymentData = JSON.parse(document.getElementById('payment-data').textContent);
-        
+
         var options = {
             key: paymentData.razorpay_key_id,
             amount: paymentData.amount_paise,
@@ -18,42 +19,42 @@
                 var form = document.createElement('form');
                 form.method = 'POST';
                 form.action = paymentData.success_url;
-                
+
                 var csrf = document.createElement('input');
                 csrf.type = 'hidden';
                 csrf.name = 'csrfmiddlewaretoken';
                 csrf.value = paymentData.csrf_token;
                 form.appendChild(csrf);
-                
+
                 var razorpay_payment_id = document.createElement('input');
                 razorpay_payment_id.type = 'hidden';
                 razorpay_payment_id.name = 'razorpay_payment_id';
                 razorpay_payment_id.value = response.razorpay_payment_id;
                 form.appendChild(razorpay_payment_id);
-                
+
                 var razorpay_order_id = document.createElement('input');
                 razorpay_order_id.type = 'hidden';
                 razorpay_order_id.name = 'razorpay_order_id';
                 razorpay_order_id.value = response.razorpay_order_id;
                 form.appendChild(razorpay_order_id);
-                
+
                 var razorpay_signature = document.createElement('input');
                 razorpay_signature.type = 'hidden';
                 razorpay_signature.name = 'razorpay_signature';
                 razorpay_signature.value = response.razorpay_signature;
                 form.appendChild(razorpay_signature);
-                
-                document.getElementById('gatewayStatus').textContent = 'Verifying payment...';
+
+                document.getElementById('gatewayStatus').textContent = 'Verifying payment signature with server...';
                 document.body.appendChild(form);
                 form.submit();
             },
             modal: {
                 ondismiss: function() {
-                    document.getElementById('gatewayStatus').textContent = 'Payment cancelled. You can try again from My Payments.';
+                    document.getElementById('gatewayStatus').textContent = 'Payment cancelled. You can retry anytime from My Payments.';
                     document.getElementById('retryLink').classList.remove('d-none');
                 }
             },
-            theme: { color: "#007bff" }
+            theme: { color: "#2563eb" }
         };
         var rzp = new Razorpay(options);
         rzp.on('payment.failed', function () {
@@ -65,14 +66,23 @@
 </script>
 {% endblock %}
 {% block content %}
-<div class="text-center py-5">
-    <div class="spinner-border text-primary mb-3" role="status">
-        <span class="visually-hidden">Loading...</span>
+<div class="row justify-content-center py-5">
+    <div class="col-md-6 col-lg-5">
+        <div class="card text-center">
+            <div class="card-body p-5">
+                <div class="spinner-border text-primary mb-3" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <h5 class="fw-semibold mb-2">Secure Razorpay Checkout</h5>
+                <p id="gatewayStatus" class="text-secondary mb-2">Opening Razorpay payment gateway...</p>
+                {% if breakdown %}
+                <p class="text-muted small tabular-nums mb-4">
+                    Paying {{ breakdown.final_payable|currency }} (Base {{ breakdown.base_amount|currency }} + Penalty {{ breakdown.penalty_amount|currency }})
+                </p>
+                {% endif %}
+                <a href="{% url 'member_payments' %}" id="retryLink" class="btn btn-outline-secondary btn-sm d-none">Back to My Payments</a>
+            </div>
+        </div>
     </div>
-    <p id="gatewayStatus" class="mb-2">Opening Razorpay payment gateway...</p>
-    {% if breakdown %}
-    <p class="text-muted small">Paying {{ breakdown.final_payable|currency }} (Base {{ breakdown.base_amount|currency }} + Penalty {{ breakdown.penalty_amount|currency }})</p>
-    {% endif %}
-    <a href="{% url 'member_payments' %}" id="retryLink" class="btn btn-outline-secondary btn-sm d-none">Back to My Payments</a>
 </div>
 {% endblock %}

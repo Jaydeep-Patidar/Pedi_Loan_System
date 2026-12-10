@@ -1,107 +1,62 @@
-# Pedi Loan System
+# Pedi Loan Management System
 
-A Django-based loan management application for pedi loan collections and member loan tracking. The system includes admin and member dashboards, loan application workflows, payment tracking, Razorpay payment integration, and PDF/Excel export support.
+A production-ready Django 4.2 web application for managing Pedi committees, member contributions, loans, overdue penalties, final settlement withdrawals, opening balance cutovers, and Razorpay online payments.
 
 ## Key Features
 
-- Admin and member authentication
-- Admin dashboard with collections, active loans, and pending dues
-- Member dashboard for personal loan and payment history
-- Member management with search and CRUD operations
-- Pedi management with assignment of members to pedi plans
-- Loan management with interest calculation, repayment tracking, and status updates
-- Loan application workflow with approval/rejection and configurable loan settings
-- Monthly and one-time payment tracking
-- Razorpay online payment integration
-- Password reset and password change functionality
-- JWT token-based API authentication endpoints
-- Export members, payments, and loans to Excel
+- **Role-Based Dashboards**: Separate Admin and Member dashboards with real-time KPIs, treasury pool tracking, and monthly Chart.js visualizations.
+- **Member & Pedi Management**: Member directory, soft-deactivation/activation, pedi committee cycles, member assignments, automatic monthly installment schedules, and exit request workflows.
+- **Loan Management & Applications**: Configurable loan application windows, default interest/duration/penalty policies, approval workflows checked against live available liquidity, direct loan issuance, and partial/full repayments.
+- **Penalty Engine**: Configurable per-day, fixed, or percentage overdue penalties with grace days and frozen accounting totals upon payment completion.
+- **Razorpay Online Payments + Webhook**: Server-side order creation in paise, checkout signature verification, atomic idempotent settlement, and verified `/webhooks/razorpay/` handler (`payment.captured`, `order.paid`, `payment.failed`).
+- **Settlement Withdrawals**: Contribution-only withdrawal eligibility checks, admin review/approval, settlement processing, and printable PDF-ready receipts.
+- **Opening Balance Migration**: System cash cutover, per-member net balance tracking, CSV/XLSX bulk import, and immutable audit logging.
+- **Excel Reports & JWT API**: Excel exports (`members.xlsx`, `payments.xlsx`, `loans.xlsx`) via `openpyxl`, plus custom HS256 JWT endpoints (`/api/token/`, `/api/token/refresh/`) with login throttling and password-change invalidation.
 
 ## Tech Stack
 
-- Python 3
-- Django 4.2.x
-- Django REST framework
-- SQLite
-- Razorpay (payment gateway)
+- Python 3 / Django 4.2.7 / Django REST Framework 3.14.0
+- SQLite (development) / PostgreSQL (production via environment variables)
+- Razorpay Payment Gateway (`razorpay` SDK)
+- WhiteNoise static files (`statics/css/app.css`, Bootstrap 5.3, Chart.js)
+- `openpyxl` for Excel import/export
 
-## Getting Started
+## Quick Start (Local Development)
 
-### 1. Clone the repository
+1. **Create & activate virtual environment**:
+   ```powershell
+   python -m venv venv
+   .\venv\Scripts\Activate.ps1
+   ```
+2. **Install dependencies**:
+   ```powershell
+   pip install -r requirements.txt
+   ```
+3. **Configure environment variables**:
+   ```powershell
+   copy .env.example .env
+   ```
+   Update `.env` with your `SECRET_KEY` and Razorpay test keys.
+4. **Apply migrations & create admin user**:
+   ```powershell
+   python manage.py migrate
+   python manage.py createsuperuser
+   ```
+5. **Run the server**:
+   ```powershell
+   python manage.py runserver
+   ```
+   Open `http://127.0.0.1:8000/`.
 
-```bash
-git clone <repository-url>
-cd pedi_loan_system
-```
-
-### 2. Create and activate a virtual environment
-
-On Windows (PowerShell):
+## Testing & Verification
 
 ```powershell
-python -m venv venv
-.\venv\Scripts\Activate.ps1
+python manage.py test
 ```
 
-### 3. Install dependencies
+## Documentation
 
-```bash
-pip install -r requirements.txt
-```
-
-### 4. Configure environment variables
-
-Create a `.env` file in the project root with values for:
-
-```dotenv
-SECRET_KEY=your-secret-key
-DEBUG=True
-RAZORPAY_KEY_ID=your_razorpay_key_id
-RAZORPAY_KEY_SECRET=your_razorpay_key_secret
-```
-
-### 5. Apply database migrations
-
-```bash
-python manage.py migrate
-```
-
-### 6. Create a superuser
-
-```bash
-python manage.py createsuperuser
-```
-
-### 7. Run the development server
-
-```bash
-python manage.py runserver
-```
-
-Then open `http://127.0.0.1:8000/` in your browser.
-
-## Application URLs
-
-- Login: `/login/`
-- Logout: `/logout/`
-- Dashboard: `/dashboard/`
-- Admin dashboard: `/admin-dashboard/`
-- Member dashboard: `/member-dashboard/`
-- Password reset: `/password-reset/`
-- Password change: `/password-change/`
-- Django admin: `/admin/`
-
-## API Endpoints
-
-- Obtain JWT tokens: `/api/token/`
-- Refresh token: `/api/token/refresh/`
-
-## Notes
-
-- Static files are served from the `statics/` directory during development.
-- Email sending uses the Django console backend by default.
-- Razorpay payment configuration is required for online payment paths to work.
-
-## License
-
-This project is available for local development and customization.
+- [EXISTING_FEATURES.md](EXISTING_FEATURES.md) — Complete source-verified inventory of modules, URLs, roles, models, and workflows.
+- [PROJECT_AUDIT.md](PROJECT_AUDIT.md) — Security, financial, functional, and UI audit findings.
+- [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) — Step-by-step modernization plan.
+- [PRODUCTION_SETUP.md](PRODUCTION_SETUP.md) — PostgreSQL migration, Gunicorn/Nginx setup, Razorpay webhook configuration, and backup strategy.

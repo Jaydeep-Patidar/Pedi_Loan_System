@@ -133,7 +133,7 @@ def has_pending_exit_request(member):
     return MemberPedi.objects.filter(member=member, status='Exit Requested').exists()
 
 
-def get_member_withdrawal_eligibility(member, today=None):
+def get_member_withdrawal_eligibility(member, today=None, exclude_request_id=None):
     """Full eligibility snapshot for withdrawal requests."""
     today = today or timezone.now().date()
     from .models import WithdrawalRequest
@@ -147,10 +147,13 @@ def get_member_withdrawal_eligibility(member, today=None):
     errors.extend(pedi_pay_check['errors'])
     errors.extend(pedi_member_check['errors'])
 
-    open_withdrawal = WithdrawalRequest.objects.filter(
+    open_qs = WithdrawalRequest.objects.filter(
         member=member,
         status__in=OPEN_WITHDRAWAL_STATUSES,
-    ).first()
+    )
+    if exclude_request_id is not None:
+        open_qs = open_qs.exclude(pk=exclude_request_id)
+    open_withdrawal = open_qs.first()
     if open_withdrawal:
         if open_withdrawal.status == 'Pending':
             errors.append('Withdrawal request already submitted.')

@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+{% block title %}Member Opening Balances — Pedi Finance{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Member Opening Balances</h1>
+        <p class="page-subtitle">Final adjusted net pre-software balances for migrated members.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'opening_dashboard' %}" class="btn btn-outline-secondary btn-sm">Dashboard</a>
+        <a href="{% url 'import_opening_balances' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-file-import me-1"></i> Import</a>
+        <a href="{% url 'create_member_opening_balance' %}" class="btn btn-primary btn-sm"><i class="fas fa-plus me-1"></i> Add Member</a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        {% if members_without %}
+        <div class="alert alert-info small">
+            Active members without an opening record:
+            {% for m in members_without %}{{ m.user.get_full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+            {% if members_without|length >= 5 %}&hellip;{% endif %}
+        </div>
+        {% endif %}
+
+        <form method="get" class="row g-2 mb-3">
+            <div class="col-md-5">
+                <input type="search" name="q" value="{{ search_term|default:'' }}" class="form-control" placeholder="Search member..." />
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">Search</button>
+            </div>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table table-modern">
+                <thead>
+                    <tr>
+                        <th>Member</th>
+                        <th class="text-end">Net Opening Balance</th>
+                        <th>Notes</th>
+                        <th>Updated</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in records %}
+                    <tr>
+                        <td>
+                            <div class="fw-medium">{{ r.member.user.get_full_name|default:r.member.user.username }}</div>
+                            <small class="text-muted">@{{ r.member.user.username }}</small>
+                        </td>
+                        <td class="text-end amount fw-semibold">{{ r.opening_contribution_balance|currency }}</td>
+                        <td class="text-muted small">{{ r.opening_notes|truncatechars:40|default:"—" }}</td>
+                        <td>{{ r.updated_at|date:"d M Y" }}</td>
+                        <td class="text-end"><a href="{% url 'member_opening_edit' r.pk %}" class="btn btn-sm btn-outline-primary">Edit</a></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="text-center py-4 text-muted">No member opening balances yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include 'includes/pagination_controls.html' %}
+    </div>
+</div>
+{% endblock %}

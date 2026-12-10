@@ -23,4 +23,5 @@ urlpatterns = [
     path('', lambda request: redirect('login')),
     path('', include('core.urls')),
     path('', include('withdrawals.urls')),
+    path('', include('opening_balance.urls')),
 ]

@@ -1,26 +1,36 @@
 {% extends 'base.html' %}
 {% load custom_filters %}
+{% block title %}Payment History — Pedi Finance{% endblock %}
 {% block content %}
-<div class="card">
-    <div class="card-header">
-        <h4>Payment History</h4>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Pedi Payment History</h1>
+        <p class="page-subtitle">Completed committee installment receipts and transaction references.</p>
     </div>
+    <a href="{% url 'member_payments' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-wallet me-1"></i> My Payments</a>
+</div>
+
+<div class="card">
     <div class="card-body">
-        <form method="get" class="mb-3 d-flex gap-2 justify-content-between">
-            <input type="search" name="q" value="{{ search_term|default:'' }}" class="form-control form-control-sm w-50" placeholder="Search payment history" />
-            <button type="submit" class="btn btn-primary btn-sm">Search</button>
+        <form method="get" class="row g-2 mb-3">
+            <div class="col-md-5">
+                <input type="search" name="q" value="{{ search_term|default:'' }}" class="form-control" placeholder="Search pedi, month, year, or transaction ID..." />
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">Search</button>
+            </div>
         </form>
         <div class="table-responsive">
-            <table class="table table-bordered table-striped table-sm">
-                <thead class="table-light">
+            <table class="table table-modern">
+                <thead>
                     <tr>
                         <th>Pedi</th>
-                        <th>Month/Year</th>
-                        <th>Base Amount</th>
-                        <th>Penalty Paid</th>
-                        <th>Total Paid</th>
+                        <th>Period</th>
+                        <th class="text-end">Base Amount</th>
+                        <th class="text-end">Penalty Paid</th>
+                        <th class="text-end">Total Paid</th>
                         <th>Due Date</th>
-                        <th>Grace Days</th>
+                        <th>Grace</th>
                         <th>Paid On</th>
                         <th>Method</th>
                         <th>Transaction ID</th>
@@ -29,19 +39,19 @@
                 <tbody>
                     {% for p in payments %}
                     <tr>
-                        <td>{{ p.pedi.name }}</td>
+                        <td class="fw-medium">{{ p.pedi.name }}</td>
                         <td>{{ p.month }}/{{ p.year }}</td>
-                        <td>{{ p.base_amount_paid|default:p.amount|currency }}</td>
-                        <td>{{ p.penalty_paid|currency }}</td>
-                        <td class="fw-semibold">{{ p.get_collected_total|currency }}</td>
+                        <td class="text-end amount">{{ p.base_amount_paid|default:p.amount|currency }}</td>
+                        <td class="text-end amount text-muted">{{ p.penalty_paid|currency }}</td>
+                        <td class="text-end amount fw-semibold text-success">{{ p.get_collected_total|currency }}</td>
                         <td>{{ p.get_due_date|date:"d M Y" }}</td>
-                        <td>{{ p.get_display_grace_days }}</td>
+                        <td>{{ p.get_display_grace_days }} d</td>
                         <td>{{ p.payment_date|date:"d M Y H:i" }}</td>
-                        <td>{{ p.payment_method }}</td>
-                        <td>{{ p.transaction_id|default:"-" }}</td>
+                        <td><span class="badge-soft badge-soft-info">{{ p.payment_method }}</span></td>
+                        <td><code class="small">{{ p.transaction_id|default:"—" }}</code></td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="10" class="text-center">No payment history.</td></tr>
+                    <tr><td colspan="10" class="text-center py-4 text-muted">No payment history yet.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>

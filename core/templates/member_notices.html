@@ -1,23 +1,37 @@
 {% extends 'base.html' %}
+{% block title %}Notices — Pedi Finance{% endblock %}
 {% block content %}
-<div class="card">
-    <div class="card-header">
-        <h4>Notices</h4>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Committee Notices</h1>
+        <p class="page-subtitle">Official announcements and updates from committee administrators.</p>
     </div>
-    <div class="card-body">
-        {% for notice in notices %}
-        <div class="card mb-3">
-            <div class="card-header">
-                <h5>{{ notice.title }}</h5>
-                <small class="text-muted">Posted by {{ notice.author.get_full_name|default:notice.author.username }} on {{ notice.created_at|date:"d-m-Y H:i" }}</small>
+</div>
+
+<div class="row g-3">
+    {% for notice in notices %}
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h5 class="mb-0"><i class="fas fa-bullhorn text-primary me-2"></i>{{ notice.title }}</h5>
+                <span class="text-muted small">
+                    Posted by {{ notice.author.get_full_name|default:notice.author.username }} &middot; {{ notice.created_at|date:"d M Y, H:i" }}
+                </span>
             </div>
             <div class="card-body">
-                <p>{{ notice.content|linebreaks }}</p>
+                <div class="mb-0 text-secondary">{{ notice.content|linebreaks }}</div>
             </div>
         </div>
-        {% empty %}
-        <p>No notices available.</p>
-        {% endfor %}
     </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body text-center py-5 text-muted">
+                <i class="fas fa-bell-slash fa-2x mb-2 opacity-50"></i>
+                <p class="mb-0">No active notices available.</p>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
 </div>
 {% endblock %}

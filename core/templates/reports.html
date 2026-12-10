@@ -1,37 +1,47 @@
 {% extends 'base.html' %}
+{% block title %}Reports &amp; Exports — Pedi Finance{% endblock %}
 {% block content %}
-<div class="card">
-    <div class="card-header">
-        <h4>Export Reports</h4>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Reports &amp; Excel Exports</h1>
+        <p class="page-subtitle">Download real-time Excel workbooks for members, pedi payments, and loan accounts.</p>
     </div>
-    <div class="card-body">
-        <div class="row">
-            <div class="col-md-4 mb-3">
-                <div class="card text-center">
-                    <div class="card-body">
-                        <i class="fas fa-users fa-3x text-primary"></i>
-                        <h5 class="mt-2">Members Report</h5>
-                        <a href="{% url 'export_members' %}" class="btn btn-primary">Export to Excel</a>
-                    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body p-4 d-flex flex-column justify-content-between">
+                <div>
+                    <span class="kpi-icon kpi-icon-blue mb-3"><i class="fas fa-users"></i></span>
+                    <h5 class="fw-semibold">Members Report</h5>
+                    <p class="text-muted small mb-4">Complete directory of active and inactive members with contact details, join date, and total pedi payments.</p>
                 </div>
+                <a href="{% url 'export_members' %}" class="btn btn-primary w-100"><i class="fas fa-file-excel me-1"></i> Export members.xlsx</a>
             </div>
-            <div class="col-md-4 mb-3">
-                <div class="card text-center">
-                    <div class="card-body">
-                        <i class="fas fa-money-bill-wave fa-3x text-success"></i>
-                        <h5 class="mt-2">Payments Report</h5>
-                        <a href="{% url 'export_payments' %}" class="btn btn-success">Export to Excel</a>
-                    </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body p-4 d-flex flex-column justify-content-between">
+                <div>
+                    <span class="kpi-icon kpi-icon-emerald mb-3"><i class="fas fa-money-bill-wave"></i></span>
+                    <h5 class="fw-semibold">Payments Report</h5>
+                    <p class="text-muted small mb-4">All monthly pedi installments including base contribution, penalties, due dates, payment method, and transaction IDs.</p>
                 </div>
+                <a href="{% url 'export_payments' %}" class="btn btn-success w-100"><i class="fas fa-file-excel me-1"></i> Export payments.xlsx</a>
             </div>
-            <div class="col-md-4 mb-3">
-                <div class="card text-center">
-                    <div class="card-body">
-                        <i class="fas fa-hand-holding-usd fa-3x text-warning"></i>
-                        <h5 class="mt-2">Loans Report</h5>
-                        <a href="{% url 'export_loans' %}" class="btn btn-warning">Export to Excel</a>
-                    </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body p-4 d-flex flex-column justify-content-between">
+                <div>
+                    <span class="kpi-icon kpi-icon-amber mb-3"><i class="fas fa-hand-holding-dollar"></i></span>
+                    <h5 class="fw-semibold">Loans Report</h5>
+                    <p class="text-muted small mb-4">Active and closed member loans with principal, interest rate, total payable, paid amount, and remaining due.</p>
                 </div>
+                <a href="{% url 'export_loans' %}" class="btn btn-outline-primary w-100"><i class="fas fa-file-excel me-1"></i> Export loans.xlsx</a>
             </div>
         </div>
     </div>

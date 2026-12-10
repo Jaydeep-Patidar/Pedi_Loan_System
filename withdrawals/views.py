@@ -7,7 +7,12 @@ from core.decorators import admin_required, member_required
 from core.models import Member
 from core.utils import paginate_queryset
 from .models import Withdrawal, WithdrawalRequest
-from .forms import WithdrawalRequestForm, WithdrawalApprovalForm
+from .forms import (
+    WithdrawalApprovalForm,
+    WithdrawalApproveNotesForm,
+    WithdrawalRejectionForm,
+    WithdrawalRequestForm,
+)
 from .services import (
     approve_withdrawal_request,
     calculate_withdrawal_amount,
@@ -93,7 +98,7 @@ def withdrawal_detail(request, pk):
 @login_required
 @admin_required
 def withdrawal_requests_admin_list(request):
-    requests = WithdrawalRequest.objects.all().order_by('-created_at')
+    requests = WithdrawalRequest.objects.select_related('member__user').order_by('-created_at')
     status_filter = request.GET.get('status', '')
     if status_filter:
         requests = requests.filter(status=status_filter)
@@ -154,17 +159,17 @@ def approve_withdrawal(request, pk):
         return redirect('withdrawal_requests_admin_list')
 
     if request.method == 'POST':
-        form = WithdrawalApprovalForm(request.POST)
+        form = WithdrawalApproveNotesForm(request.POST)
         if form.is_valid():
             notes = form.cleaned_data.get('notes', '')
             withdrawal, error = approve_withdrawal_request(wr, approved_by=request.user, notes=notes)
             if error:
                 messages.error(request, error)
             else:
-                messages.success(request, 'Withdrawal request approved. Withdrawal record created.')
+                messages.success(request, 'Withdrawal request approved. Proceed to process settlement payment.')
                 return redirect('withdrawal_admin_detail', pk=wr.pk)
     else:
-        form = WithdrawalApprovalForm()
+        form = WithdrawalApproveNotesForm()
 
     snap = get_member_withdrawal_snapshot(wr.member)
     context = {
@@ -185,16 +190,20 @@ def reject_withdrawal(request, pk):
         return redirect('withdrawal_requests_admin_list')
 
     if request.method == 'POST':
-        reason = request.POST.get('reason', '')
-        success, msg = reject_withdrawal_request(wr, reason=reason)
-        if success:
-            messages.success(request, msg)
-            return redirect('withdrawal_requests_admin_list')
-        else:
+        form = WithdrawalRejectionForm(request.POST)
+        if form.is_valid():
+            reason = form.cleaned_data['reason']
+            success, msg = reject_withdrawal_request(wr, reason=reason)
+            if success:
+                messages.success(request, msg)
+                return redirect('withdrawal_requests_admin_list')
             messages.error(request, msg)
+    else:
+        form = WithdrawalRejectionForm()
 
     context = {
         'request_obj': wr,
+        'form': form,
     }
     return render(request, 'withdrawals/withdrawal_reject_form.html', context)
 
@@ -208,23 +217,31 @@ def process_withdrawal_payment(request, pk):
         return redirect('withdrawal_admin_list')
 
     if request.method == 'POST':
-        payment_method = request.POST.get('payment_method', 'Cash')
-        transaction_reference = request.POST.get('transaction_reference', '')
-        notes = request.POST.get('notes', '')
-        success, msg = complete_withdrawal_payment(
-            withdrawal,
-            payment_method=payment_method,
-            transaction_reference=transaction_reference,
-            notes=notes,
-        )
-        if success:
-            messages.success(request, msg)
-            return redirect('withdrawal_receipt', pk=withdrawal.pk)
-        else:
+        form = WithdrawalApprovalForm(request.POST)
+        if form.is_valid():
+            payment_method = form.cleaned_data['payment_method']
+            transaction_reference = form.cleaned_data.get('transaction_reference', '')
+            notes = form.cleaned_data.get('notes', '')
+            success, msg = complete_withdrawal_payment(
+                withdrawal,
+                payment_method=payment_method,
+                transaction_reference=transaction_reference,
+                notes=notes,
+            )
+            if success:
+                messages.success(request, msg)
+                return redirect('withdrawal_receipt', pk=withdrawal.pk)
             messages.error(request, msg)
+    else:
+        form = WithdrawalApprovalForm(initial={
+            'payment_method': withdrawal.payment_method,
+            'transaction_reference': withdrawal.transaction_reference,
+            'notes': withdrawal.notes,
+        })
 
     context = {
         'withdrawal': withdrawal,
+        'form': form,
     }
     return render(request, 'withdrawals/withdrawal_process_payment.html', context)
 
@@ -232,7 +249,7 @@ def process_withdrawal_payment(request, pk):
 @login_required
 @admin_required
 def withdrawal_admin_list(request):
-    withdrawals = Withdrawal.objects.all().order_by('-created_at')
+    withdrawals = Withdrawal.objects.select_related('member__user').order_by('-created_at')
     status_filter = request.GET.get('status', '')
     if status_filter:
         withdrawals = withdrawals.filter(status=status_filter)
@@ -259,7 +276,7 @@ def withdrawal_admin_list(request):
 @login_required
 def withdrawal_receipt(request, pk):
     withdrawal = get_object_or_404(Withdrawal, pk=pk)
-    allowed = withdrawal.processed_by_id == request.user.id
+    allowed = getattr(request.user, 'is_superuser', False) or withdrawal.processed_by_id == request.user.id
     if not allowed and hasattr(request.user, 'member_profile'):
         profile = request.user.member_profile
         allowed = profile.role == 'admin' or profile.id == withdrawal.member_id

@@ -1,32 +1,41 @@
 {% extends 'base.html' %}
+{% block title %}{{ form_title|default:'Exit Member from Pedi' }} — Pedi Finance{% endblock %}
 {% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{{ form_title|default:'Exit Member from Pedi' }}</h1>
+        <p class="page-subtitle">{{ member.user.get_full_name|default:member.user.username }} &middot; {{ pedi.name }}</p>
+    </div>
+</div>
+
 <div class="row justify-content-center">
-    <div class="col-md-6">
+    <div class="col-md-7 col-lg-6">
         <div class="card">
-            <div class="card-header bg-warning">
-                <h4>{{ form_title|default:'Exit Member from Pedi' }}</h4>
-            </div>
-            <div class="card-body">
-                <p>Member: <strong>{{ member.user.get_full_name }}</strong></p>
-                <p>Pedi: <strong>{{ pedi.name }}</strong></p>
-                <form method="post">
+            <div class="card-body p-4">
+                <div class="p-3 rounded-3 bg-light border mb-4">
+                    <div class="d-flex justify-content-between mb-1"><span class="text-muted">Member</span><strong>{{ member.user.get_full_name|default:member.user.username }}</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">Pedi Committee</span><strong>{{ pedi.name }}</strong></div>
+                </div>
+                <form method="post" data-loading>
                     {% csrf_token %}
                     {% if not request_mode %}
                     <div class="mb-3">
                         <label class="form-label">Exit Date</label>
-                        <input type="date" name="exit_date" class="form-control" value="{{ membership.exit_date|default:None }}">
+                        <input type="date" name="exit_date" class="form-control" value="{{ membership.exit_date|date:'Y-m-d' }}">
                     </div>
                     {% endif %}
-                    <div class="mb-3">
+                    <div class="mb-4">
                         <label class="form-label">{{ request_mode|yesno:'Request Reason,Reason (optional)' }}</label>
                         <textarea name="{{ request_mode|yesno:'request_reason,exit_reason' }}" class="form-control" rows="4">{% if request_mode %}{{ membership.member_exit_request_reason }}{% else %}{{ membership.exit_reason }}{% endif %}</textarea>
                     </div>
-                    <button type="submit" class="btn btn-danger">{{ submit_label|default:'Exit Member and Cancel Future Payments' }}</button>
-                    {% if request_mode %}
-                        <a href="{% url 'member_payments' %}" class="btn btn-secondary">Cancel</a>
-                    {% else %}
-                        <a href="{% url 'assign_members' pedi.id %}" class="btn btn-secondary">Cancel</a>
-                    {% endif %}
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" class="btn btn-danger">{{ submit_label|default:'Exit Member and Cancel Future Payments' }}</button>
+                        {% if request_mode %}
+                            <a href="{% url 'member_payments' %}" class="btn btn-outline-secondary">Cancel</a>
+                        {% else %}
+                            <a href="{% url 'assign_members' pedi.id %}" class="btn btn-outline-secondary">Cancel</a>
+                        {% endif %}
+                    </div>
                 </form>
             </div>
         </div>

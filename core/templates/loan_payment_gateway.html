@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load custom_filters %}
+{% block title %}Razorpay Loan Checkout — Pedi Finance{% endblock %}
 {% block extra_js %}
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 {{ loan_payment_data|json_script:"loan-payment-data" }}
@@ -29,7 +30,7 @@
                     input.value = value;
                     form.appendChild(input);
                 }
-                document.getElementById('gatewayStatus').textContent = 'Verifying payment...';
+                document.getElementById('gatewayStatus').textContent = 'Verifying payment signature with server...';
                 document.body.appendChild(form);
                 form.submit();
             },
@@ -38,7 +39,7 @@
                     document.getElementById('gatewayStatus').textContent = 'Payment cancelled.';
                 }
             },
-            theme: { color: "#007bff" }
+            theme: { color: "#2563eb" }
         };
         var rzp = new Razorpay(options);
         rzp.open();
@@ -46,12 +47,21 @@
 </script>
 {% endblock %}
 {% block content %}
-<div class="text-center py-5">
-    <div class="spinner-border text-primary mb-3" role="status"><span class="visually-hidden">Loading...</span></div>
-    <p id="gatewayStatus">Opening Razorpay payment gateway...</p>
-    {% if breakdown %}
-    <p class="text-muted small">Paying {{ breakdown.final_payable|currency }} (EMI {{ breakdown.base_amount|currency }} + Penalty {{ breakdown.penalty_amount|currency }})</p>
-    {% endif %}
-    <a href="{% url 'member_loans' %}" class="btn btn-outline-secondary btn-sm">Back to My Loans</a>
+<div class="row justify-content-center py-5">
+    <div class="col-md-6 col-lg-5">
+        <div class="card text-center">
+            <div class="card-body p-5">
+                <div class="spinner-border text-primary mb-3" role="status"><span class="visually-hidden">Loading...</span></div>
+                <h5 class="fw-semibold mb-2">Secure Razorpay Checkout</h5>
+                <p id="gatewayStatus" class="text-secondary mb-2">Opening Razorpay payment gateway...</p>
+                {% if breakdown %}
+                <p class="text-muted small tabular-nums mb-4">
+                    Paying {{ breakdown.final_payable|currency }} (EMI {{ breakdown.base_amount|currency }} + Penalty {{ breakdown.penalty_amount|currency }})
+                </p>
+                {% endif %}
+                <a href="{% url 'member_loans' %}" class="btn btn-outline-secondary btn-sm">Back to My Loans</a>
+            </div>
+        </div>
+    </div>
 </div>
 {% endblock %}

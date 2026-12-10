@@ -1,32 +1,42 @@
 {% extends 'base.html' %}
 {% load custom_filters %}
+{% block title %}Approve Loan Application — Pedi Finance{% endblock %}
 {% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Approve Loan Application</h1>
+        <p class="page-subtitle">Set approved interest rate and due date to disburse loan #{{ application.id }}.</p>
+    </div>
+    <a href="{% url 'admin_loan_applications' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left me-1"></i> Back to Applications</a>
+</div>
+
 <div class="row justify-content-center">
-    <div class="col-md-6">
+    <div class="col-md-7 col-lg-6">
         <div class="card">
-            <div class="card-header bg-success text-white">
-                <h4>Approve Loan Application</h4>
-            </div>
-            <div class="card-body">
-                <p><strong>Member:</strong> {{ application.member.user.get_full_name }}</p>
-                <p><strong>Requested Amount:</strong> {{ application.requested_amount|currency }}</p>
-                <p><strong>Purpose:</strong> {{ application.purpose|default:"-" }}</p>
-                <form method="post">
+            <div class="card-body p-4">
+                <div class="p-3 rounded-3 bg-light border mb-4">
+                    <div class="d-flex justify-content-between mb-1"><span class="text-muted">Member</span><strong>{{ application.member.user.get_full_name|default:application.member.user.username }}</strong></div>
+                    <div class="d-flex justify-content-between mb-1"><span class="text-muted">Requested Amount</span><strong class="tabular-nums text-primary">{{ application.requested_amount|currency }}</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">Purpose</span><span>{{ application.purpose|default:"—" }}</span></div>
+                </div>
+                <form method="post" data-loading>
                     {% csrf_token %}
                     <div class="mb-3">
-                        <label>Interest Rate (%)</label>
+                        <label class="form-label">Interest Rate (%)</label>
                         <input type="number" name="interest_rate" step="0.5" value="{{ default_interest }}" class="form-control" required>
                     </div>
                     <div class="mb-3">
-                        <label>Due Date</label>
+                        <label class="form-label">Due Date</label>
                         <input type="date" name="due_date" value="{{ default_due|date:'Y-m-d' }}" class="form-control" required>
                     </div>
-                    <div class="mb-3">
-                        <label>Remarks (optional)</label>
+                    <div class="mb-4">
+                        <label class="form-label">Remarks (optional)</label>
                         <textarea name="remarks" class="form-control" rows="2"></textarea>
                     </div>
-                    <button type="submit" class="btn btn-primary">Confirm Approval & Create Loan</button>
-                    <a href="{% url 'admin_loan_applications' %}" class="btn btn-secondary">Cancel</a>
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-success"><i class="fas fa-check me-1"></i> Confirm Approval &amp; Create Loan</button>
+                        <a href="{% url 'admin_loan_applications' %}" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
                 </form>
             </div>
         </div>

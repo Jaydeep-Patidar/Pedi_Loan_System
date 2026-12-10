@@ -1,135 +1,86 @@
 {% extends 'base.html' %}
 {% load custom_filters %}
-
+{% block title %}Withdrawal Receipt #{{ withdrawal.id }} — Pedi Finance{% endblock %}
 {% block content %}
 <div class="container" id="receipt">
     <div class="row justify-content-center">
-        <div class="col-md-8">
+        <div class="col-lg-8">
             <div class="card">
-                <div class="card-header bg-success text-white">
-                    <h3 class="mb-0">Withdrawal Receipt</h3>
+                <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0 text-white"><i class="fas fa-receipt me-2"></i>Withdrawal Settlement Receipt</h4>
+                    <span class="small">Receipt #{{ withdrawal.id }}</span>
                 </div>
-                <div class="card-body">
-                    <div class="text-center mb-4">
-                        <h5>Final Settlement</h5>
-                        <p class="text-muted">Receipt #{{ withdrawal.id }}</p>
-                    </div>
-                    
-                    <hr>
-                    
-                    <div class="row mb-3 align-items-start">
+                <div class="card-body p-4">
+                    <div class="row mb-4">
                         <div class="col-md-6">
-                            <p><strong>Member:</strong></p>
-                            <p>{{ withdrawal.member.user.get_full_name }}</p>
-                            <p>{{ withdrawal.member.phone }}</p>
-                            <p>{{ withdrawal.member.user.email }}</p>
+                            <div class="small text-muted text-uppercase fw-semibold mb-1">Member</div>
+                            <div class="fw-bold fs-6">{{ withdrawal.member.user.get_full_name|default:withdrawal.member.user.username }}</div>
+                            <div class="text-muted small">{{ withdrawal.member.phone }}</div>
+                            <div class="text-muted small">{{ withdrawal.member.user.email }}</div>
                         </div>
-                        <div class="col-md-6 d-flex flex-column align-items-end">
-                            <p class="mb-1"><strong>Date:</strong> <span>{{ withdrawal.processed_at|date:"d-m-Y H:i" }}</span></p>
-                            <p class="mb-1"><strong>Receipt ID:</strong> <span>#{{ withdrawal.id }}</span></p>
-                            <p class="mb-1"><strong>Status:</strong>
-                                {% if withdrawal.status == 'Completed' %}
-                                    <span class="badge bg-success">Completed</span>
-                                {% elif withdrawal.status == 'Pending' %}
-                                    <span class="badge bg-warning">Pending</span>
-                                {% endif %}
-                            </p>
+                        <div class="col-md-6 text-md-end mt-3 mt-md-0">
+                            <div class="small text-muted"><strong>Date:</strong> {{ withdrawal.processed_at|date:"d M Y H:i" }}</div>
+                            <div class="small text-muted"><strong>Receipt ID:</strong> #{{ withdrawal.id }}</div>
+                            <div class="mt-1">
+                                {% if withdrawal.status == 'Completed' %}<span class="badge-soft badge-soft-success">Completed</span>
+                                {% elif withdrawal.status == 'Pending' %}<span class="badge-soft badge-soft-warning">Pending</span>{% endif %}
+                            </div>
                         </div>
                     </div>
-                    
-                    <hr>
-                    
-                    <div class="mb-3">
-                        <h6>Pedi Withdrawal Calculation</h6>
-                        <table class="table table-sm">
-                            <tr>
-                                <td><strong>Pedi Contributions Paid:</strong></td>
-                                <td class="text-end">₹ {{ withdrawal.total_paid_amount|floatformat:2 }}</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Unpaid Penalties/Fines Deducted:</strong></td>
-                                <td class="text-end text-danger">- ₹ {{ withdrawal.total_penalties_paid|floatformat:2 }}</td>
-                            </tr>
-                            <tr class="table-success fw-bold">
-                                <td><strong>Final Withdrawal Amount:</strong></td>
-                                <td class="text-end text-success">₹ {{ withdrawal.withdrawal_amount|floatformat:2 }}</td>
-                            </tr>
-                        </table>
-                        <div class="alert alert-info mt-2 mb-0">
-                            <small><strong>Note:</strong> This receipt confirms your pedi final settlement. All pedi payments have been accounted for.</small>
-                        </div>
-                    </div>
-                    
-                    <hr>
-                    
-                    <div class="mb-3">
-                        <h6>Payment Details</h6>
-                        <p><strong>Payment Method:</strong> {{ withdrawal.payment_method }}</p>
+
+                    <h6 class="fw-semibold mb-2">Settlement Summary</h6>
+                    <table class="table table-modern border mb-4">
+                        <tr>
+                            <td>Pedi Contributions Paid</td>
+                            <td class="text-end amount">{{ withdrawal.total_paid_amount|currency }}</td>
+                        </tr>
+                        <tr>
+                            <td>Unpaid Penalties/Fines Deducted</td>
+                            <td class="text-end amount text-danger">− {{ withdrawal.total_penalties_paid|currency }}</td>
+                        </tr>
+                        <tr class="table-success fw-bold">
+                            <td>Final Withdrawal Amount</td>
+                            <td class="text-end amount text-success fs-5">{{ withdrawal.withdrawal_amount|currency }}</td>
+                        </tr>
+                    </table>
+
+                    <h6 class="fw-semibold mb-2">Disbursement Details</h6>
+                    <div class="p-3 rounded-3 bg-light border mb-4 small">
+                        <div><strong>Payment Method:</strong> {{ withdrawal.payment_method }}</div>
                         {% if withdrawal.transaction_reference %}
-                        <p><strong>Transaction Reference:</strong> {{ withdrawal.transaction_reference }}</p>
+                        <div><strong>Transaction Reference:</strong> <code>{{ withdrawal.transaction_reference }}</code></div>
                         {% endif %}
                         {% if withdrawal.processed_by %}
-                        <p><strong>Processed By:</strong> {{ withdrawal.processed_by.get_full_name }}</p>
+                        <div><strong>Processed By:</strong> {{ withdrawal.processed_by.get_full_name|default:withdrawal.processed_by.username }}</div>
                         {% endif %}
                         {% if withdrawal.notes %}
-                        <p><strong>Notes:</strong> {{ withdrawal.notes }}</p>
+                        <div><strong>Notes:</strong> {{ withdrawal.notes }}</div>
                         {% endif %}
                     </div>
-                    
-                    <hr>
-                    
-                    <div class="alert alert-info mt-3">
-                        <strong>Note:</strong> This receipt confirms your final settlement withdrawal. Your membership has been closed and you are no longer an active member.
-                    </div>
-                    
-                    <style>
-                        @page { size: A4 portrait; margin: 10mm; }
-                        @media print {
-                            body * { visibility: hidden; }
-                            #receipt, #receipt * { visibility: visible; }
-                            #receipt { position: absolute; left: 0; top: 0; right: 0; box-sizing: border-box; padding: 0 10mm; width: auto; }
-                            .row.justify-content-center { justify-content: flex-start !important; }
-                            .col-md-8 { flex: 0 0 100% !important; max-width: 100% !important; }
-                            .card { box-shadow: none; border: none; width: 100% !important; }
-                            .card-body { font-size: 12px; padding-left: 0.25rem !important; padding-right: 0.25rem !important; }
-                            table { width: 100%; border-collapse: collapse; font-size: 12px; }
-                            h3, h5, h6 { margin: 0; }
-                            .avoid-break { page-break-inside: avoid; }
-                            img { max-width: 100%; height: auto; }
-                            .container { padding: 0; margin: 0; max-width: 100% !important; }
-                            .align-items-end { align-items: flex-end !important; }
-                            .text-end { text-align: end !important; }
-                            .navbar, .sidebar, .no-print { display: none !important; }
-                        }
-                        @media screen {
-                            .print-only { display: none; }
-                        }
-                    </style>
 
-                    <div class="text-center mt-4 no-print">
-                        <button onclick="window.print()" class="btn btn-primary">Print Receipt</button>
-                        <a href="{% url 'member_dashboard' %}" class="btn btn-secondary">Back to Dashboard</a>
+                    <div class="alert alert-info small mb-0">
+                        <strong>Confirmation:</strong> This receipt confirms your final pedi settlement withdrawal. All memberships have been settled.
                     </div>
 
-                    <script>
-                        function fitReceiptToPage(){
-                            const el = document.getElementById('receipt');
-                            if(!el) return;
-                            el.style.transform = '';
-                            el.style.transformOrigin = 'top left';
-                            const pageHeight = 1122;
-                            const elHeight = el.scrollHeight;
-                            if(elHeight > pageHeight){
-                                const scale = pageHeight / elHeight;
-                                el.style.transform = 'scale(' + scale + ')';
-                            }
-                        }
-                        window.addEventListener('beforeprint', fitReceiptToPage);
-                        window.addEventListener('afterprint', function(){ const el=document.getElementById('receipt'); if(el) el.style.transform=''; });
-                    </script>
+                    <div class="text-center mt-4 no-print d-flex justify-content-center gap-2">
+                        <button onclick="window.print()" class="btn btn-primary"><i class="fas fa-print me-1"></i> Print / Save PDF</button>
+                        <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">Back to Dashboard</a>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+@page { size: A4 portrait; margin: 10mm; }
+@media print {
+    body * { visibility: hidden; }
+    #receipt, #receipt * { visibility: visible; }
+    #receipt { position: absolute; left: 0; top: 0; right: 0; width: 100%; }
+    .card { box-shadow: none !important; border: none !important; }
+}
+</style>
 {% endblock %}

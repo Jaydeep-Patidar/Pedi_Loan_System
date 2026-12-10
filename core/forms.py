@@ -28,6 +28,17 @@ class MemberForm(forms.ModelForm):
             self.fields['password'].required = True
             self.fields['confirm_password'].required = True
 
+    def clean_username(self):
+        username = (self.cleaned_data.get('username') or '').strip()
+        if not username:
+            raise ValidationError('Username is required.')
+        qs = User.objects.filter(username__iexact=username)
+        if self.instance and self.instance.pk and self.instance.user_id:
+            qs = qs.exclude(pk=self.instance.user_id)
+        if qs.exists():
+            raise ValidationError('A user with this username already exists.')
+        return username
+
     def clean_password(self):
         password = self.cleaned_data.get('password')
         if password:
@@ -62,6 +73,7 @@ class MemberForm(forms.ModelForm):
             user.save()
             member = super().save(commit=False)
             member.user = user
+            member.email = self.cleaned_data['email']
             if commit:
                 member.save()
             return member
@@ -73,7 +85,13 @@ class MemberForm(forms.ModelForm):
                 email=self.cleaned_data['email'],
                 password=self.cleaned_data['password']
             )
-            member = Member(user=user, role='member', phone=self.cleaned_data['phone'], address=self.cleaned_data['address'])
+            member = Member(
+                user=user,
+                role='member',
+                email=self.cleaned_data['email'],
+                phone=self.cleaned_data['phone'],
+                address=self.cleaned_data['address'],
+            )
             if commit:
                 member.save()
             return member

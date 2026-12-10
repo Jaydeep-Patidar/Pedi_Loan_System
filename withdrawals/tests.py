@@ -65,7 +65,8 @@ class WithdrawalCalculationTests(TestCase):
         self.assertEqual(calc['penalties_already_paid'], Decimal('4.00'))
         self.assertEqual(calc['withdrawable_amount'], Decimal('200.00'))
 
-    def test_unpaid_overdue_penalty_reduces_withdrawable(self):
+    def test_unpaid_penalty_does_not_reduce_withdrawable(self):
+        """Withdrawable is contribution-only; penalties tracked for display only."""
         self._paid_payment(1, 2025, base=200, penalty=0)
         overdue_due = date(2024, 1, 10)
         Payment.objects.create(
@@ -83,7 +84,7 @@ class WithdrawalCalculationTests(TestCase):
         )
         calc = calculate_withdrawal_amount(self.member)
         self.assertEqual(calc['unpaid_penalties_due'], Decimal('4.00'))
-        self.assertEqual(calc['withdrawable_amount'], Decimal('196.00'))
+        self.assertEqual(calc['withdrawable_amount'], Decimal('200.00'))
 
     def test_future_pending_has_no_penalty(self):
         self._paid_payment(1, 2025)
@@ -105,7 +106,7 @@ class WithdrawalCalculationTests(TestCase):
         self.assertEqual(calc['unpaid_penalties_due'], Decimal('0.00'))
         self.assertEqual(calc['withdrawable_amount'], Decimal('200.00'))
 
-    def test_since_last_withdrawal_excludes_earlier_contributions(self):
+    def test_cumulative_withdrawal_after_prior_payout(self):
         self._paid_payment(1, 2025)
         Withdrawal.objects.create(
             member=self.member,
@@ -117,5 +118,6 @@ class WithdrawalCalculationTests(TestCase):
         )
         self._paid_payment(2, 2025)
         calc = calculate_withdrawal_amount(self.member)
-        self.assertEqual(calc['total_contribution_paid'], Decimal('200.00'))
+        self.assertEqual(calc['software_contribution_balance'], Decimal('400.00'))
+        self.assertEqual(calc['software_withdrawals_taken'], Decimal('200.00'))
         self.assertEqual(calc['withdrawable_amount'], Decimal('200.00'))

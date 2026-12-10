@@ -3,6 +3,8 @@ from . import views
 
 urlpatterns = [
     # Auth
+    path('health/', views.health_check, name='health_check'),
+    path('webhooks/razorpay/', views.razorpay_webhook, name='razorpay_webhook'),
     path('login/', views.login_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
     path('api/token/', views.token_obtain_pair, name='token_obtain_pair'),

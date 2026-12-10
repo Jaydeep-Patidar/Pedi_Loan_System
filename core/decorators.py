@@ -5,9 +5,15 @@ def admin_required(view_func):
     def wrapper(request, *args, **kwargs):
         if not request.user.is_authenticated:
             return redirect('login')
-        if hasattr(request.user, 'member_profile'):
-            if request.user.member_profile.role == 'admin':
-                return view_func(request, *args, **kwargs)
+        # Allow Django superusers even if Member profile missing.
+        if getattr(request.user, 'is_superuser', False):
+            return view_func(request, *args, **kwargs)
+        try:
+            profile = request.user.member_profile
+        except Exception:
+            profile = None
+        if profile and getattr(profile, 'role', None) == 'admin':
+            return view_func(request, *args, **kwargs)
         messages.error(request, 'Admin access required')
         return redirect('dashboard')
     return wrapper

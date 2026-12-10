@@ -1,57 +1,62 @@
 {% extends 'base.html' %}
 {% load custom_filters %}
+{% block title %}Pedi Payment History — Pedi Finance{% endblock %}
 {% block content %}
-<div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center">
-        <h4>Pedi Payment History</h4>
-        <a href="{% url 'pedi_list' %}" class="btn btn-secondary btn-sm">Back to Pedi Committees</a>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Pedi Payment History</h1>
+        <p class="page-subtitle">Select a Pedi committee to inspect its complete installment ledger.</p>
     </div>
+    <a href="{% url 'pedi_list' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left me-1"></i> Back to Pedis</a>
+</div>
+
+<div class="card">
     <div class="card-body">
-        <form method="get" class="row g-2 mb-3">
-            <div class="col-auto">
-                <input type="search" name="q" value="{{ search_term|default:'' }}" class="form-control form-control-sm" placeholder="Search pedi name" />
+        <form method="get" class="row g-2 mb-3 align-items-center">
+            <div class="col-md-5">
+                <input type="search" name="q" value="{{ search_term|default:'' }}" class="form-control" placeholder="Search pedi name..." />
             </div>
-            <div class="col-auto">
-                <select name="status" class="form-select form-select-sm">
-                    <option value="">All Status</option>
+            <div class="col-md-3">
+                <select name="status" class="form-select">
+                    <option value="">All Statuses</option>
                     <option value="Active" {% if status == 'Active' %}selected{% endif %}>Active</option>
                     <option value="Inactive" {% if status == 'Inactive' %}selected{% endif %}>Inactive</option>
                 </select>
             </div>
             <div class="col-auto">
-                <button type="submit" class="btn btn-primary btn-sm">Search</button>
+                <button type="submit" class="btn btn-primary">Search</button>
             </div>
         </form>
         <div class="table-responsive">
-            <table class="table table-bordered">
+            <table class="table table-modern">
                 <thead>
                     <tr>
                         <th>Name</th>
-                        <th>Monthly Amount</th>
+                        <th class="text-end">Monthly Amount</th>
                         <th>Duration</th>
                         <th>Start Date</th>
                         <th>End Date</th>
                         <th>Members</th>
                         <th>Status</th>
-                        <th>Actions</th>
+                        <th class="text-end">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for pedi in pedis %}
                     <tr>
-                        <td>{{ pedi.name }}</td>
-                        <td>{{ pedi.monthly_amount|currency }}</td>
-                        <td>{{ pedi.duration_months }}</td>
-                        <td>{{ pedi.start_date|date:"d-m-Y" }}</td>
-                        <td>{{ pedi.end_date|date:"d-m-Y" }}</td>
-                        <td>{{ pedi.member_count }}</td>
-                        <td>{% if pedi.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}</td>
-                        <td>
-                            <a href="{% url 'pedi_payment_history' pedi.id %}" class="btn btn-sm btn-secondary">View History</a>
+                        <td class="fw-semibold">{{ pedi.name }}</td>
+                        <td class="text-end amount">{{ pedi.monthly_amount|currency }}</td>
+                        <td>{{ pedi.duration_months }} mo</td>
+                        <td>{{ pedi.start_date|date:"d M Y" }}</td>
+                        <td>{{ pedi.end_date|date:"d M Y" }}</td>
+                        <td><span class="badge-soft badge-soft-info">{{ pedi.member_count }}</span></td>
+                        <td>{% if pedi.is_active %}<span class="badge-soft badge-soft-success">Active</span>{% else %}<span class="badge-soft badge-soft-secondary">Inactive</span>{% endif %}</td>
+                        <td class="text-end">
+                            <a href="{% url 'pedi_payment_history' pedi.id %}" class="btn btn-sm btn-outline-primary">View Ledger</a>
                         </td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="8" class="text-center">No Pedis available.</td></tr>
+                    <tr><td colspan="8" class="text-center py-4 text-muted">No Pedis available.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
